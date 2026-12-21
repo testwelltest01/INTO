@@ -74,12 +74,12 @@ into.or.kr(구글 사이트)의 내용·로고·색을 그대로 옮기고, 회�
 - 무료 플랜 기본 메일은 시간당 발송량이 적습니다. 성도 수가 많아지면 **SMTP 설정**(예: Gmail, Resend)을 연결하세요.
 
 ### ③ 앱에 연결
-**Project Settings → API**에서 *Project URL*과 *anon public* 키를 복사해 `config.js`에 넣습니다.
+**Project Settings → API Keys**에서 *Project URL*과 *Publishable key*(`sb_publishable_...`)를 복사해 `config.js`에 넣습니다. (예전 방식의 anon 키 `eyJ...`는 2026년 말까지만 동작합니다)
 
 ```js
 window.INTO_CONFIG = {
   SUPABASE_URL: 'https://xxxxxxxx.supabase.co',
-  SUPABASE_ANON_KEY: 'eyJhbGciOi...',   // anon public 키 (service_role 키는 절대 넣지 마세요)
+  SUPABASE_ANON_KEY: 'sb_publishable_...',   // Publishable key (secret / service_role 키는 절대 넣지 마세요)
   ...
 };
 ```
