@@ -661,6 +661,130 @@ html.standalone input, html.standalone textarea, html.standalone .article-body, 
 @media (min-width: 960px) { .install-pill { display: none; } }
 .modal-wrap:has(.is-pointer) .modal { margin-bottom: 70px; border-radius: 18px; }
 
+/* ---------- 움직이는 설치 안내 (아이폰 Safari / Chrome) — js/install.js 의 demoHTML ---------- */
+.idemo { display: grid; grid-template-columns: 140px 1fr; gap: 14px; align-items: center; }
+.idemo-side { display: grid; justify-items: center; gap: 2px; }
+.idemo-phone { width: 140px; aspect-ratio: 9 / 19; padding: 4px; border-radius: 25px; background: #1E1B19; box-shadow: 0 8px 22px rgba(66, 59, 54, .28); }
+.idemo-screen { position: relative; width: 100%; height: 100%; overflow: hidden; border-radius: 21px; background: var(--bg); color: var(--ink); font-size: 6.5px; line-height: 1.35; letter-spacing: 0; cursor: pointer; user-select: none; -webkit-user-select: none; }
+.idemo-screen .ic { width: 9px; height: 9px; vertical-align: middle; }
+.idemo-play { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; color: var(--ink-2); font-size: .76rem; padding: 6px 8px; cursor: pointer; }
+.idemo-play .ic { width: 12px; height: 12px; }
+.idemo-steps { gap: 6px; }
+.idemo-steps li { gap: 9px; padding: 9px 11px; font-size: .86rem; line-height: 1.5; color: var(--ink-2); cursor: pointer; transition: background .25s, box-shadow .25s; }
+.idemo-steps li.on { color: var(--ink); background: var(--paper-2); box-shadow: inset 0 0 0 1.5px var(--ink); }
+.idemo-steps .is-n { width: 21px; height: 21px; font-size: .74rem; background: #A39A92; transition: background .25s; }
+.idemo-steps li.on .is-n { background: var(--ink); }
+.is-sub { display: block; font-size: .76rem; color: var(--muted); }
+.is-note { margin: 12px 0 0; }
+.seg-tabs.mini { max-width: 240px; margin: 0 auto 14px; }
+.seg-tabs.mini a { padding: 6px 0; font-size: .9rem; }
+@media (max-width: 359px) { .idemo { grid-template-columns: 1fr; justify-items: center; } }
+
+/* 장면(층): .on 이 붙은 것만 보임 */
+.idl { position: absolute; inset: 0; opacity: 0; visibility: hidden; transition: opacity .3s, transform .4s cubic-bezier(.2, .8, .2, 1), visibility 0s .4s; }
+.idl.on { opacity: 1; visibility: visible; transform: none; transition: opacity .3s, transform .4s cubic-bezier(.2, .8, .2, 1); }
+.idm-status { display: flex; justify-content: space-between; align-items: center; height: 17px; padding: 3px 13px 0; font-size: 6.5px; }
+.idm-status i { width: 11px; height: 5.5px; border-radius: 1.5px; background: currentColor; opacity: .85; }
+.idm-status.dark { color: #fff; }
+
+/* 브라우저 화면 */
+.idm-page.chrome .idm-status, .idm-top, .idm-bar.chrome { background: #2F3237; color: #fff; }
+.idm-top { display: flex; align-items: center; gap: 4px; padding: 1px 6px 5px; }
+.idm-url { flex: 1; height: 15px; border-radius: 99px; background: #4E5359; display: grid; place-items: center; font-size: 5.5px; }
+.idm-ib { width: 15px; height: 15px; border-radius: 50%; display: grid; place-items: center; flex: none; transition: background .2s, color .2s; }
+.idm-site { padding: 7px 9px; }
+.idm-brand { display: flex; align-items: center; gap: 3px; font-size: 5.5px; letter-spacing: .04em; }
+.idm-brand .mark { height: 10px; }
+.idm-brand span { margin-left: auto; padding: 2px 5px; border-radius: 99px; background: var(--ink); color: var(--paper); font-size: 5px; letter-spacing: 0; }
+.idm-hero { margin: 11px 0 8px; font-size: 15px; font-weight: 700; line-height: 1.16; letter-spacing: -.02em; }
+.idm-line { display: block; width: 92%; height: 3px; margin: 4px 0; border-radius: 2px; background: rgba(66, 59, 54, .22); }
+.idm-line.short { width: 60%; }
+.idm-card { height: 46px; margin-top: 11px; border-radius: 7px; background: var(--ink); }
+.idm-bar.chrome { position: absolute; left: 0; right: 0; bottom: 0; height: 30px; padding-bottom: 7px; display: flex; justify-content: space-around; align-items: center; }
+.idm-plus { width: 15px; height: 15px; border-radius: 50%; background: #45494F; display: grid; place-items: center; font-size: 10px; line-height: 1; }
+.idm-tabs { width: 9px; height: 9px; border: 1.2px solid currentColor; border-radius: 2px; display: grid; place-items: center; font-size: 5px; font-weight: 700; }
+.idm-bar.safari { position: absolute; left: 6px; right: 6px; bottom: 10px; display: flex; align-items: center; gap: 4px; }
+.idm-round, .idm-pill { height: 19px; border-radius: 99px; background: rgba(250, 249, 246, .94); box-shadow: 0 1px 5px rgba(30, 27, 25, .16); }
+.idm-round { width: 19px; display: grid; place-items: center; flex: none; }
+.idm-pill { flex: 1; display: flex; align-items: center; gap: 2px; padding: 0 5px 0 2px; font-size: 5.5px; }
+.idm-pill em { flex: 1; font-style: normal; text-align: center; }
+.idm-dim { background: rgba(25, 22, 20, .4); }
+
+/* Safari 주소창 메뉴 */
+.idm-menu { inset: auto auto 34px 14px; width: 84px; height: max-content; padding: 3px 0; border-radius: 11px; background: rgba(92, 88, 84, .97); color: #fff; box-shadow: 0 6px 16px rgba(0, 0, 0, .3); transform: scale(.5); transform-origin: 20% 100%; }
+.idm-mi { display: flex; align-items: center; gap: 4px; height: 14px; padding: 0 8px; font-size: 6.5px; transition: background .2s; }
+.idm-mi.sep { margin-top: 3px; padding-top: 0; border-top: .5px solid rgba(255, 255, 255, .2); }
+
+/* 공유 창 · 더 보기 목록 */
+.idm-sheet { top: auto; height: max-content; color: #fff; transform: translateY(105%); }
+.idm-share { inset: auto 3px 3px 3px; padding: 8px 7px 9px; border-radius: 17px; background: rgba(112, 107, 102, .98); }
+.idm-list { top: 14px; height: auto; padding: 8px 7px; border-radius: 16px 16px 0 0; background: #1C1C1E; }
+.idm-sh-head { display: flex; align-items: center; gap: 5px; padding-bottom: 5px; }
+.idm-sh-head img { width: 20px; height: 20px; border-radius: 5px; }
+.idm-sh-head b { display: block; font-size: 6.5px; }
+.idm-sh-head span { font-size: 5px; opacity: .7; }
+.idm-row { display: grid; grid-template-columns: repeat(4, 1fr); justify-items: center; padding: 6px 0; border-top: .5px solid rgba(255, 255, 255, .22); }
+.idm-row.people i, .idm-row.apps i { width: 21px; height: 21px; border-radius: 50%; }
+.idm-row.people i:nth-child(1) { background: #B9B2E8; } .idm-row.people i:nth-child(2) { background: #9FD8CF; }
+.idm-row.people i:nth-child(3) { background: #D9C3A5; } .idm-row.people i:nth-child(4) { background: #E4B6B6; }
+.idm-row.apps i { border-radius: 6px; }
+.idm-row.apps i:nth-child(1) { background: #3B82F6; } .idm-row.apps i:nth-child(2) { background: #4ADE80; }
+.idm-row.apps i:nth-child(3) { background: #FDE68A; } .idm-row.apps i:nth-child(4) { background: #F5F5F4; }
+.idm-act { display: grid; justify-items: center; gap: 2px; font-size: 5px; white-space: nowrap; }
+.idm-act b { font-size: 5.5px; }
+.idm-act i { width: 21px; height: 21px; border-radius: 50%; background: rgba(255, 255, 255, .2); display: grid; place-items: center; transition: background .2s; }
+.idm-group { margin-top: 5px; overflow: hidden; border-radius: 9px; background: #2C2C2E; }
+.idm-li { display: flex; align-items: center; gap: 5px; height: 15px; padding: 0 7px; border-top: .5px solid rgba(255, 255, 255, .1); font-size: 6.5px; transition: background .2s; }
+.idm-li:first-child { border-top: 0; }
+.idm-li > i { width: 8px; height: 8px; flex: none; border: 1px solid rgba(255, 255, 255, .6); border-radius: 2px; }
+.idm-li[data-t] { font-weight: 700; }
+
+/* 홈 화면에 추가 창 */
+.idm-dialog { background: #1C1C1E; color: #fff; transform: translateY(16px); }
+.idm-dl-top { display: flex; align-items: center; justify-content: space-between; padding: 4px 7px 9px; }
+.idm-dl-top b { font-size: 7px; }
+.idm-x { width: 16px; height: 16px; border-radius: 50%; background: #3A3A3C; display: grid; place-items: center; font-size: 10px; line-height: 1; }
+.idm-ok { padding: 3px 8px; border-radius: 99px; background: #0A84FF; font-size: 6.5px; font-weight: 700; transition: box-shadow .2s; }
+.idm-dl-app, .idm-dl-tog { display: flex; align-items: center; gap: 6px; padding: 6px 8px; background: #2C2C2E; }
+.idm-dl-app img { width: 22px; height: 22px; border-radius: 5px; }
+.idm-dl-app b { display: block; font-size: 7px; }
+.idm-dl-app span { font-size: 5px; color: #8E8E93; }
+.idm-dl-tog { justify-content: space-between; margin-top: 10px; font-size: 6.5px; }
+.idm-dl-tog i { position: relative; width: 20px; height: 11px; border-radius: 99px; background: #34C759; }
+.idm-dl-tog i::after { content: ''; position: absolute; top: 1.5px; right: 1.5px; width: 8px; height: 8px; border-radius: 50%; background: #fff; }
+.idm-kb { position: absolute; left: 0; right: 0; bottom: 0; display: grid; gap: 3px; padding: 6px 3px 12px; border-radius: 12px 12px 0 0; background: #2B2B2D; }
+.idm-kb div { display: flex; justify-content: center; gap: 2px; }
+.idm-kb i { width: 10px; height: 13px; border-radius: 2.5px; background: #545456; }
+.idm-kb i.space { width: 62px; }
+.idm-kb i.go { width: 26px; background: #0A84FF; }
+
+/* 홈 화면 */
+.idm-home { background: linear-gradient(165deg, #B3A797 0%, #77695E 55%, #3E3732 100%); color: #fff; transform: scale(1.08); }
+.idm-apps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px 4px; padding: 9px 8px; }
+.idm-apps span { display: grid; justify-items: center; gap: 2px; }
+.idm-apps i { width: 22px; height: 22px; border-radius: 6px; opacity: .9; }
+.idm-apps em { width: 15px; height: 2.5px; border-radius: 2px; background: rgba(255, 255, 255, .5); }
+.idm-apps .idm-new img { width: 22px; height: 22px; border-radius: 6px; box-shadow: 0 2px 6px rgba(0, 0, 0, .3); }
+.idm-apps .idm-new em { width: auto; height: auto; background: none; font-size: 5px; font-style: normal; line-height: 1; }
+.idm-home.on .idm-new { animation: idmPop .6s .35s cubic-bezier(.3, 1.5, .5, 1) both; }
+.idm-done { position: absolute; left: 50%; bottom: 46px; display: flex; align-items: center; gap: 3px; padding: 4px 9px; border-radius: 99px; background: rgba(250, 249, 246, .96); color: var(--ink); font-size: 7px; font-weight: 700; white-space: nowrap; transform: translateX(-50%); }
+.idm-done .ic { color: var(--ok); }
+.idm-home.on .idm-done { animation: idmUp .4s 1s ease-out both; }
+.idm-dock { position: absolute; left: 6px; right: 6px; bottom: 8px; height: 30px; display: flex; justify-content: space-around; align-items: center; border-radius: 13px; background: rgba(255, 255, 255, .2); }
+.idm-dock i { width: 20px; height: 20px; border-radius: 6px; background: rgba(255, 255, 255, .5); }
+@keyframes idmPop { from { opacity: 0; transform: scale(0); } }
+@keyframes idmUp { from { opacity: 0; transform: translate(-50%, 8px); } }
+
+/* 손가락(누르는 위치)과 누른 곳 강조 */
+.idm-finger { position: absolute; left: 50%; top: 50%; z-index: 5; width: 20px; height: 20px; margin: -10px 0 0 -10px; border: 1.5px solid rgba(30, 27, 25, .8); border-radius: 50%; background: rgba(255, 255, 255, .55); box-shadow: 0 2px 6px rgba(0, 0, 0, .35); opacity: 0; pointer-events: none; transition: opacity .2s; }
+.idm-finger.show { opacity: 1; transition: opacity .2s, left .55s cubic-bezier(.4, 0, .2, 1), top .55s cubic-bezier(.4, 0, .2, 1); }
+.idm-finger.tap { animation: idmTap .4s ease-out; }
+.idm-finger.tap::after { content: ''; position: absolute; inset: -2px; border: 2px solid #fff; border-radius: 50%; animation: idmRing .55s ease-out forwards; }
+@keyframes idmTap { 45% { transform: scale(.75); } }
+@keyframes idmRing { from { opacity: .9; transform: scale(.8); } to { opacity: 0; transform: scale(2.3); } }
+.idemo-screen .hit { background: #0A84FF !important; color: #fff; }
+.idemo-screen .idm-ok.hit { box-shadow: 0 0 0 3px rgba(10, 132, 255, .45); }
+
 /* =====================================================================
  * 나눔지
  * ===================================================================== */
