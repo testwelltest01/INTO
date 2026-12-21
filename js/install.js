@@ -1,7 +1,7 @@
 /* =====================================================================
  * 앱 설치(PWA) 유도
  *  - 안드로이드 크롬/삼성인터넷: 설치 창(beforeinstallprompt) 바로 띄우기
- *  - 아이폰 사파리/크롬: 단계별 "홈 화면에 추가" 안내 시트
+ *  - 아이폰 사파리/크롬: 단계별 "홈 화면에 추가" 안내 시트 (iOS 26은 누를 곳을 보여 주는 움직이는 그림)
  *  - 카카오톡·네이버·인스타 등 앱 안 브라우저: 기본 브라우저로 빠져나가기
  *  - PC: 휴대폰으로 찍을 QR 코드
  *  - 처음 방문 시 자동 안내 (닫으면 며칠 동안 다시 안 띄움)
@@ -26,14 +26,19 @@
       : /\bBAND\//i.test(ua) ? 'band'
       : /everytimeApp/i.test(ua) ? 'everytime'
       : (android && /; wv\)/.test(ua)) ? 'webview' : '';
-    var iosVer = (ua.match(/OS (\d+)_/) || [])[1];
+    // iOS 26부터 Safari는 주소 정보(UA)에 iOS 버전을 18로 고정해서 보냄 → Safari 버전(Version/26)도 같이 봄.
+    // 크롬처럼 Safari 버전이 안 붙는 브라우저는 iOS 26 엔진에 처음 들어간 기능(스크롤 연동 애니메이션)으로 확인.
+    var iosVer = Math.max(+(ua.match(/OS (\d+)_/) || [])[1] || 0, ios ? +(ua.match(/Version\/(\d+)/) || [])[1] || 0 : 0);
+    if (ios && iosVer >= 18 && iosVer < 26) {
+      try { if (CSS.supports('animation-timeline', 'scroll()')) iosVer = 26; } catch (e) { }
+    }
     var browser = ios
       ? (/CriOS/i.test(ua) ? 'chrome' : /FxiOS|EdgiOS|OPiOS|Whale|DuckDuckGo/i.test(ua) ? 'other' : inapp ? 'inapp' : 'safari')
       : android ? (/SamsungBrowser/i.test(ua) ? 'samsung' : /Whale/i.test(ua) ? 'whale' : /Firefox/i.test(ua) ? 'firefox' : inapp ? 'inapp' : 'chrome')
       : 'desktop';
     return {
       ios: ios, iphone: iphone, android: android, mobile: ios || android || /Mobi/i.test(ua),
-      inapp: inapp, browser: browser, iosVer: iosVer ? +iosVer : 0
+      inapp: inapp, browser: browser, iosVer: iosVer
     };
   })();
 
@@ -139,6 +144,222 @@
 
   function step(n, html) { return '<li><span class="is-n">' + n + '</span><div>' + html + '</div></li>'; }
 
+  /* ---------- 움직이는 설치 안내 (아이폰 iOS 26 · Safari / Chrome) ----------
+   * 실제 화면 캡처 대신 단순하게 그린 휴대폰 화면을 장면별로 넘기며, 손가락 표시로 누를 곳을 보여 줌.
+   * 장면 = { on: 보이는 층(data-l), tap: 누를 곳(data-t), step: 오른쪽 단계 목록에서 강조할 번호 }
+   */
+  function svg(d, fill) { return '<svg class="ic" viewBox="0 0 24 24" ' + (fill ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"') + '>' + d + '</svg>'; }
+  var PAGE_MENU_IC = svg('<path d="M4 7h16M4 12h16M4 17h10"/>');
+  var MORE_IC = svg('<path d="m6 9 6 6 6-6"/>');
+  var D_BACK = svg('<path d="m15 5-7 7 7 7"/>');
+  var D_ARROW_L = svg('<path d="M19 12H5m6-6-6 6 6 6"/>');
+  var D_ARROW_R = svg('<path d="M5 12h14m-6-6 6 6-6 6"/>');
+  var D_TABS = svg('<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 4H6a2 2 0 0 0-2 2v10"/>');
+  var D_RELOAD = svg('<path d="M20 12a8 8 0 1 1-2.4-5.7M20 4v5h-5"/>');
+  var D_COPY = svg('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>');
+  var D_BOOKMARK = svg('<path d="M6 4h12v16l-6-4-6 4z"/>');
+  var D_DEVICE = svg('<rect x="3" y="5" width="13" height="10" rx="1.5"/><rect x="16" y="9" width="5" height="10" rx="1"/>');
+  var D_GLASSES = svg('<circle cx="6.5" cy="14" r="3.5"/><circle cx="17.5" cy="14" r="3.5"/><path d="M10 14h4"/>');
+  var D_SPARK = svg('<path d="M12 3c.6 4.6 3.4 7.4 9 9-5.6 1.6-8.4 4.4-9 9-.6-4.6-3.4-7.4-9-9 5.6-1.6 8.4-4.4 9-9z"/>', true);
+  var D_CHECK = svg('<path d="m5 12.5 4.5 4.5L19 7.5"/>');
+  var D_PAUSE = svg('<rect x="7" y="5" width="3.5" height="14" rx="1"/><rect x="13.5" y="5" width="3.5" height="14" rx="1"/>', true);
+  var D_PLAY = svg('<path d="M8 5.5v13a1 1 0 0 0 1.5.9l10-6.5a1 1 0 0 0 0-1.7l-10-6.5A1 1 0 0 0 8 5.5z"/>', true);
+
+  var DEMOS = {
+    safari: {
+      lead: '아이폰은 이렇게 설치해요.',
+      steps: [
+        '주소창 왼쪽 ' + PAGE_MENU_IC + ' 버튼을 누르세요<span class="is-sub">••• 버튼이 보이면 그걸 눌러요</span>',
+        '<b>공유</b> ' + SHARE_IC + '를 누르세요',
+        '<b>더 보기</b> ' + MORE_IC + ' → <b>홈 화면에 추가</b> ' + ADD_IC,
+        '<b>웹 앱으로 열기</b>가 켜진 채로 <b>추가</b>를 누르면 끝!'
+      ],
+      scenes: [
+        { on: 'page', tap: 'menu', step: 0 },
+        { on: 'page menu', tap: 'share', step: 1 },
+        { on: 'page dim share', tap: 'more', step: 2 },
+        { on: 'page dim list', tap: 'add', step: 2 },
+        { on: 'dialog', tap: 'ok', step: 3 },
+        { on: 'home', step: 3 }
+      ]
+    },
+    chrome: {
+      lead: '아이폰 크롬에서는 이렇게 설치해요.',
+      steps: [
+        '주소창 왼쪽 <b>공유</b> ' + SHARE_IC + ' 버튼을 누르세요',
+        '<b>더 보기</b> ' + MORE_IC + ' → <b>홈 화면에 추가</b> ' + ADD_IC,
+        '<b>웹 앱으로 열기</b>가 켜진 채로 <b>추가</b>를 누르면 끝!'
+      ],
+      scenes: [
+        { on: 'page', tap: 'share', step: 0 },
+        { on: 'page dim share', tap: 'more', step: 1 },
+        { on: 'page dim list', tap: 'add', step: 1 },
+        { on: 'dialog', tap: 'ok', step: 2 },
+        { on: 'home', step: 2 }
+      ]
+    }
+  };
+
+  function demoScreen(kind) {
+    var chrome = kind === 'chrome';
+    var app = '<img src="assets/icons/icon-192.png" alt="">';
+    var status = function (cls) { return '<div class="idm-status' + (cls ? ' ' + cls : '') + '"><b>9:41</b><i></i></div>'; };
+    var act = function (ic, label, t) { return '<span class="idm-act"><i' + (t ? ' data-t="' + t + '"' : '') + '>' + ic + '</i>' + label + '</span>'; };
+    var rows = function (list) {
+      return list.map(function (g) {
+        return '<div class="idm-group">' + g.map(function (x) {
+          return x === '홈 화면에 추가' ? '<span class="idm-li" data-t="add">' + ADD_IC + x + '</span>' : '<span class="idm-li"><i></i>' + x + '</span>';
+        }).join('') + '</div>';
+      }).join('');
+    };
+    var head = '<div class="idm-sh-head">' + app + '<div><b>INTO CHURCH</b><span>into-church-app.vercel.app</span></div></div>';
+    var hues = ['#C9B8A6', '#9FB0A3', '#B5A3B8', '#A9B6C4', '#D0B49A', '#A7A19A', '#C4A9A0', '#9EB4B0', '#BFB49B', '#B0A3A0', '#A5ADBC'];
+    var keys = function (n) { return '<div>' + new Array(n + 1).join('<i></i>') + '</div>'; };
+
+    return (
+      // 1) 브라우저 화면
+      '<div class="idl idm-page' + (chrome ? ' chrome' : '') + '" data-l="page">' + status(chrome ? 'dark' : '') +
+        (chrome ? '<div class="idm-top"><span class="idm-ib" data-t="share">' + SHARE_IC + '</span><span class="idm-url">into-church-app…</span><span class="idm-ib">' + DOTS_IC + '</span></div>' : '') +
+        '<div class="idm-site">' +
+          '<div class="idm-brand">' + U.markSVG() + '<b>INTO CHURCH</b><span>앱 설치</span></div>' +
+          '<p class="idm-hero">더 깊이,<br>더 가까이,<br>더 낮게</p>' +
+          '<i class="idm-line"></i><i class="idm-line"></i><i class="idm-line short"></i>' +
+          '<div class="idm-card"></div>' +
+        '</div>' +
+        (chrome
+          ? '<div class="idm-bar chrome"><span>' + D_ARROW_L + '</span><span>' + D_ARROW_R + '</span><span class="idm-plus">+</span><span class="idm-tabs">5</span><span>' + D_SPARK + '</span></div>'
+          : '<div class="idm-bar safari"><span class="idm-round">' + D_BACK + '</span><span class="idm-pill"><span class="idm-ib" data-t="menu">' + PAGE_MENU_IC + '</span><em>app.vercel.app</em>' + D_RELOAD + '</span><span class="idm-round">' + D_TABS + '</span></div>') +
+      '</div>' +
+      '<div class="idl idm-dim" data-l="dim"></div>' +
+      // 2) Safari 주소창 메뉴
+      (chrome ? '' :
+        '<div class="idl idm-menu" data-l="menu">' +
+          '<span class="idm-mi">영어로 번역</span>' +
+          '<span class="idm-mi sep" data-t="share">' + SHARE_IC + '공유</span>' +
+          '<span class="idm-mi">' + D_BOOKMARK + '북마크에 추가</span>' +
+          '<span class="idm-mi sep">페이지에서 찾기</span>' +
+          '<span class="idm-mi">방해 요소 가리기</span>' +
+        '</div>') +
+      // 3) 공유 창
+      '<div class="idl idm-sheet idm-share" data-l="share">' + head +
+        '<div class="idm-row people"><i></i><i></i><i></i><i></i></div>' +
+        '<div class="idm-row apps"><i></i><i></i><i></i><i></i></div>' +
+        '<div class="idm-row acts">' + act(D_COPY, '복사') + (chrome ? act(D_DEVICE, '보내기') : act(D_BOOKMARK, '북마크')) + act(D_GLASSES, '읽기 목록') + act(MORE_IC, '<b>더 보기</b>', 'more') + '</div>' +
+      '</div>' +
+      // 4) 더 보기를 누른 목록
+      '<div class="idl idm-sheet idm-list" data-l="list">' + head +
+        rows(chrome
+          ? [['북마크에 추가', 'QR 코드 만들기', '페이지에서 찾기', '인쇄'], ['홈 화면에 추가', '빠른 메모에 추가', 'Safari에서 열기']]
+          : [['북마크를 추가할 폴더…', '즐겨찾기에 추가', '빠른 메모에 추가', '페이지에서 찾기', '홈 화면에 추가'], ['마크업', '프린트']]) +
+      '</div>' +
+      // 5) 홈 화면에 추가 창
+      '<div class="idl idm-dialog" data-l="dialog">' + status('dark') +
+        '<div class="idm-dl-top"><span class="idm-x">×</span><b>홈 화면에 추가</b><span class="idm-ok" data-t="ok">추가</span></div>' +
+        '<div class="idm-dl-app">' + app + '<div><b>인투처치</b><span>https://into-church-app…</span></div></div>' +
+        '<div class="idm-dl-tog"><span>웹 앱으로 열기</span><i></i></div>' +
+        '<div class="idm-kb">' + keys(10) + keys(9) + keys(7) + '<div><i></i><i class="space"></i><i class="go"></i></div></div>' +
+      '</div>' +
+      // 6) 홈 화면에 아이콘이 생김
+      '<div class="idl idm-home" data-l="home">' + status('dark') +
+        '<div class="idm-apps">' + hues.map(function (c) { return '<span><i style="background:' + c + '"></i><em></em></span>'; }).join('') +
+          '<span class="idm-new">' + app + '<em>인투처치</em></span></div>' +
+        '<div class="idm-done">' + D_CHECK + '설치 완료!</div>' +
+        '<div class="idm-dock"><i></i><i></i><i></i><i></i></div>' +
+      '</div>' +
+      '<span class="idm-finger"></span>'
+    );
+  }
+
+  Install.demoHTML = function (kind) {
+    var d = DEMOS[kind];
+    return '<div class="idemo" data-demo="' + kind + '">' +
+      '<div class="idemo-side">' +
+        '<div class="idemo-phone" aria-hidden="true"><div class="idemo-screen">' + demoScreen(kind) + '</div></div>' +
+        '<button type="button" class="idemo-play" data-demo-toggle></button>' +
+      '</div>' +
+      '<ol class="is-steps idemo-steps">' + d.steps.map(function (s, k) {
+        return '<li data-step="' + k + '" tabindex="0"><span class="is-n">' + (k + 1) + '</span><div>' + s + '</div></li>';
+      }).join('') + '</ol>' +
+    '</div>';
+  };
+
+  // scope 안의 .idemo 를 재생. 화면에서 빠지면(모달 닫힘·페이지 이동) 저절로 멈춤
+  Install.playDemo = function (scope) {
+    var box = scope && scope.querySelector('.idemo');
+    if (!box) return;
+    var scenes = DEMOS[box.dataset.demo].scenes;
+    var screen = box.querySelector('.idemo-screen'), finger = box.querySelector('.idm-finger');
+    var layers = U.$$('.idl', screen), steps = U.$$('[data-step]', box), btn = box.querySelector('[data-demo-toggle]');
+    var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var i = 0, run = 0, playing = false;
+
+    function show(n) {
+      var sc = scenes[n], on = sc.on.split(' ');
+      layers.forEach(function (l) { l.classList.toggle('on', on.indexOf(l.dataset.l) >= 0); });
+      U.$$('.hit', screen).forEach(function (el) { el.classList.remove('hit'); });
+      steps.forEach(function (s, k) {
+        s.classList.toggle('on', k === sc.step);
+        if (k === sc.step) s.setAttribute('aria-current', 'step'); else s.removeAttribute('aria-current');
+      });
+      finger.classList.remove('tap');
+      if (!sc.tap) finger.classList.remove('show');
+    }
+    function target(n) { return scenes[n].tap ? screen.querySelector('[data-t="' + scenes[n].tap + '"]') : null; }
+    function point(n) {
+      var t = target(n);
+      if (!t) return false;
+      var s = screen.getBoundingClientRect(), r = t.getBoundingClientRect();
+      var hidden = !finger.classList.contains('show');
+      finger.style.left = (r.left + r.width / 2 - s.left) + 'px';
+      finger.style.top = (r.top + r.height / 2 - s.top) + 'px';
+      if (hidden) { void finger.offsetWidth; finger.classList.add('show'); } // 처음 나타날 땐 미끄러지지 않고 그 자리에
+      return true;
+    }
+    function press(n) { var t = target(n); if (t) t.classList.add('hit'); finger.classList.add('tap'); }
+    function wait(ms, id) {
+      return new Promise(function (res) { setTimeout(function () { res(id === run && box.isConnected); }, ms); });
+    }
+    async function loop(id) {
+      for (;;) {
+        show(i);
+        if (!(await wait(650, id))) return;
+        if (point(i)) {
+          if (!(await wait(750, id))) return;
+          press(i);
+          if (!(await wait(700, id))) return;
+        } else if (!(await wait(2400, id))) return;
+        i = (i + 1) % scenes.length;
+      }
+    }
+    // 멈춘 상태: 지금 장면에서 누를 곳만 표시
+    function still() {
+      var id = ++run;
+      show(i);
+      wait(450, id).then(function (ok) { if (ok) point(i); });
+    }
+    function setPlaying(p) {
+      playing = p;
+      btn.innerHTML = p ? D_PAUSE + '<span>멈춤</span>' : D_PLAY + '<span>재생</span>';
+      btn.setAttribute('aria-label', p ? '움직이는 안내 멈추기' : '움직이는 안내 재생');
+      if (p) loop(++run); else still();
+    }
+    btn.onclick = function () { setPlaying(!playing); };
+    // 멈춘 상태에서 휴대폰 그림을 누르면 다음 장면
+    screen.onclick = function () {
+      if (playing) return setPlaying(false);
+      i = (i + 1) % scenes.length; still();
+    };
+    steps.forEach(function (s, k) {
+      function go() {
+        for (var n = 0; n < scenes.length; n++) if (scenes[n].step === k) { i = n; break; }
+        if (playing) loop(++run); else still();
+      }
+      s.onclick = go;
+      s.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } };
+    });
+    setPlaying(!reduce); // '동작 줄이기'를 켠 사람에게는 자동 재생 안 함
+  };
+
   function bodyFor() {
     var appName = { kakao: '카카오톡', naver: '네이버 앱', instagram: '인스타그램', facebook: '페이스북', line: '라인', daum: '다음 앱', band: '밴드', everytime: '에브리타임', webview: '앱' }[env.inapp] || '앱';
     // 1) 앱 안 브라우저
@@ -161,20 +382,24 @@
     }
     // 3) 아이폰
     if (env.ios) {
+      // iOS 26 아이폰의 Safari·Chrome: 움직이는 안내
+      if (env.iphone && env.iosVer >= 26 && (env.browser === 'safari' || env.browser === 'chrome')) {
+        return '<p class="is-lead">' + DEMOS[env.browser].lead + '</p>' + Install.demoHTML(env.browser);
+      }
+      var newOS = env.iosVer >= 26;
       if (env.browser === 'safari') {
-        var newSafari = env.iosVer >= 26;
-        return '<p class="is-lead">아이폰은 <b>3단계</b>면 설치돼요.</p><ol class="is-steps">' +
-          step(1, newSafari
-            ? '화면 아래 ' + DOTS_IC + ' 버튼을 누르고 <b>공유</b> ' + SHARE_IC + '를 누르세요'
-            : '화면 아래 가운데 <b>공유</b> 버튼 ' + SHARE_IC + '을 누르세요') +
+        return '<p class="is-lead">' + (env.iphone ? '아이폰' : '아이패드') + '은 <b>3단계</b>면 설치돼요.</p><ol class="is-steps">' +
+          step(1, env.iphone
+            ? '화면 아래 가운데 <b>공유</b> 버튼 ' + SHARE_IC + '을 누르세요'
+            : '주소창 옆 <b>공유</b> 버튼 ' + SHARE_IC + '을 누르세요 <span class="is-sub">안 보이면 ' + DOTS_IC + ' → 공유</span>') +
           step(2, '목록을 위로 올려 <b>홈 화면에 추가</b> ' + ADD_IC + '를 누르세요') +
-          step(3, (newSafari ? '<b>웹 앱으로 열기</b>가 켜진 채로 ' : '') + '오른쪽 위 <b>추가</b>를 누르면 끝!') +
+          step(3, (newOS ? '<b>웹 앱으로 열기</b>가 켜진 채로 ' : '') + '오른쪽 위 <b>추가</b>를 누르면 끝!') +
           '</ol>';
       }
       if (env.browser === 'chrome') {
         return '<p class="is-lead">아이폰 크롬에서도 설치할 수 있어요.</p><ol class="is-steps">' +
-          step(1, '주소창 오른쪽 <b>공유</b> 버튼 ' + SHARE_IC + '을 누르세요') +
-          step(2, '<b>홈 화면에 추가</b> ' + ADD_IC + '를 누르세요') +
+          step(1, '주소창 옆 <b>공유</b> 버튼 ' + SHARE_IC + '을 누르세요') +
+          step(2, '목록을 위로 올려 <b>홈 화면에 추가</b> ' + ADD_IC + '를 누르세요') +
           step(3, '오른쪽 위 <b>추가</b>를 누르면 끝!') + '</ol>';
       }
       return '<p class="is-lead">이 브라우저에서는 설치가 어려워요. <b>Safari</b>로 열어 주세요.</p>' +
@@ -220,6 +445,7 @@
         if ((q = root.querySelector('[data-never]'))) q.onclick = function () { dismiss(60); };
         if ((q = root.querySelector('[data-share]'))) q.onclick = function () { Install.share(); };
         if ((q = root.querySelector('[data-qr]'))) Install.qrSVG(Install.installURL()).then(function (svg) { q.innerHTML = svg; }).catch(function () { q.textContent = ''; });
+        Install.playDemo(root);
       }
     });
   };
@@ -287,10 +513,17 @@
   App.route('/install', async function (ctx) {
     var installed = Install.standalone();
     var tab = ctx.query.os || (env.ios ? 'ios' : env.android ? 'android' : 'pc');
+    var iosBrowser = env.browser === 'chrome' ? 'chrome' : 'safari';
     function steps(t) {
+      // 아이폰 탭: iOS 26 화면을 움직이는 그림으로 (예전 iOS 휴대폰으로 보고 있으면 글로만 안내)
+      if (t === 'ios' && !(env.ios && env.iosVer < 26)) return '<div class="seg-tabs mini">' + [['safari', 'Safari'], ['chrome', 'Chrome']].map(function (x) {
+          return '<a href="#/install?os=ios" class="' + (iosBrowser === x[0] ? 'on' : '') + '" data-ios-browser="' + x[0] + '">' + x[1] + '</a>';
+        }).join('') + '</div>' +
+        Install.demoHTML(iosBrowser) +
+        '<p class="muted small is-note">카카오톡에서 열었다면 먼저 ' + DOTS_IC + ' → <b>Safari로 열기</b>(또는 기본 브라우저로 열기)를 눌러 주세요.</p>';
       if (t === 'ios') return '<ol class="is-steps big">' +
         step(1, '<b>Safari</b>로 이 페이지를 엽니다. (카카오톡에서 열었다면 ' + DOTS_IC + ' → <b>Safari로 열기</b>)') +
-        step(2, '화면 아래 <b>공유</b> ' + SHARE_IC + ' 를 누릅니다. <span class="muted small">(iOS 26 이상은 ' + DOTS_IC + ' → 공유)</span>') +
+        step(2, '화면 아래 <b>공유</b> ' + SHARE_IC + ' 를 누릅니다.') +
         step(3, '<b>홈 화면에 추가</b> ' + ADD_IC + ' → 오른쪽 위 <b>추가</b>') + '</ol>';
       if (t === 'android') return '<ol class="is-steps big">' +
         step(1, '<b>Chrome</b>으로 이 페이지를 엽니다. (카카오톡에서 열었다면 ' + KEBAB_IC + ' → <b>다른 브라우저로 열기</b>)') +
@@ -310,6 +543,8 @@
           '<button class="btn btn-ghost btn-block" data-share>' + icon('send') + '다른 사람에게 앱 링크 보내기</button>' +
         '</section>';
       U.$$('[data-tab]', ctx.el).forEach(function (a) { a.onclick = function (e) { e.preventDefault(); tab = a.dataset.tab; draw(); }; });
+      U.$$('[data-ios-browser]', ctx.el).forEach(function (a) { a.onclick = function (e) { e.preventDefault(); iosBrowser = a.dataset.iosBrowser; draw(); }; });
+      Install.playDemo(ctx.el);
       var q;
       if ((q = ctx.el.querySelector('[data-open]'))) q.onclick = function () { Install.deferred ? Install.prompt() : Install.open(); };
       if ((q = ctx.el.querySelector('[data-prompt]'))) q.onclick = function () { Install.prompt(); };
