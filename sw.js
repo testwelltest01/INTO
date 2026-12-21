@@ -4,14 +4,14 @@
  *  - Supabase API 요청은 캐시하지 않음 (항상 최신 데이터)
  *  파일을 수정해 배포할 때는 VERSION 과 V(그리고 index.html 의 ?v= 숫자)를 함께 올려 주세요.
  */
-var VERSION = 'into-v12';
-var V = '?v=12'; // index.html 의 ?v= 값과 같게 맞춰 주세요
+var VERSION = 'into-v13';
+var V = '?v=13'; // index.html 의 ?v= 값과 같게 맞춰 주세요
 var SHELL = [
   './', './index.html', './config.js' + V, './css/app.css' + V,
   './js/util.js' + V, './js/seed.js' + V, './js/api-demo.js' + V, './js/api-supabase.js' + V,
-  './js/app.js' + V, './js/views-public.js' + V, './js/views-member.js' + V, './js/views-admin.js' + V, './js/install.js' + V, './js/scores.js' + V, './js/mix.js' + V,
-  './manifest.webmanifest?v=12', './assets/icons/icon-512.png', './assets/vendor/qrcode.js', './assets/logo-dark.png', './assets/logo-light.png',
-  './assets/icons/icon-192.png', './assets/icons/favicon-32.png', './assets/photos/home-hero.jpg'
+  './js/app.js' + V, './js/views-public.js' + V, './js/views-member.js' + V, './js/views-admin.js' + V, './js/install.js' + V, './js/popup.js' + V, './js/push.js' + V, './js/scores.js' + V, './js/mix.js' + V,
+  './manifest.webmanifest?v=13', './assets/icons/icon-512.png', './assets/vendor/qrcode.js', './assets/logo-dark.png', './assets/logo-light.png',
+  './assets/icons/icon-192.png', './assets/icons/badge-96.png', './assets/icons/favicon-32.png', './assets/photos/home-hero.jpg'
 ];
 
 self.addEventListener('install', function (e) {
@@ -55,5 +55,30 @@ self.addEventListener('fetch', function (e) {
       }).catch(function () { return hit; });
       return hit || net;
     });
+  }));
+});
+
+/* ---------- 휴대폰 알림 ---------- */
+self.addEventListener('push', function (e) {
+  var d = {};
+  try { d = e.data.json(); } catch (err) { }
+  // 아이폰은 알림을 받고도 화면에 띄우지 않으면 구독을 끊으므로, 내용이 비어도 꼭 띄움
+  var o = {
+    body: d.body || '', icon: 'assets/icons/icon-192.png', badge: 'assets/icons/badge-96.png',
+    tag: d.tag || 'into', renotify: true, data: { url: d.url || './#/' }
+  };
+  if (d.image) o.image = d.image;
+  e.waitUntil(self.registration.showNotification(d.title || '인투처치', o));
+});
+
+self.addEventListener('notificationclick', function (e) {
+  e.notification.close();
+  var url = new URL((e.notification.data && e.notification.data.url) || './#/', self.registration.scope).href;
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
+    var open = list.filter(function (c) { return c.url.indexOf(self.registration.scope) === 0; })[0];
+    if (!open) return self.clients.openWindow(url);
+    // 이미 열려 있으면 새로 열지 않고 그 화면에 글을 띄움 (js/popup.js 가 받음)
+    open.postMessage({ type: 'into-open', url: url });
+    return open.focus();
   }));
 });

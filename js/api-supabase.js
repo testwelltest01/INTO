@@ -51,13 +51,23 @@ window.createSupabaseApi = function (DEFAULTS, cfg) {
     inquiries: ['name', 'phone', 'email', 'kind', 'preferred_date', 'message'],
     photos: ['url', 'thumb_url', 'caption', 'tag', 'sort'],
     scores: ['title', 'artist', 'song_key', 'memo', 'worship_date', 'sort_order', 'file_path', 'file_name', 'file_size', 'page_count', 'pages', 'youtube_url'],
-    setlists: ['worship_date', 'title', 'memo', 'items']
+    setlists: ['worship_date', 'title', 'memo', 'items'],
+    popups: ['title', 'body', 'image_url', 'link_url', 'show_popup', 'starts_at', 'ends_at']
   };
 
   async function saveRow(table, o) {
     var row = pick(o, FIELDS[table]);
     if (o.id) return ok(await sb.from(table).update(row).eq('id', o.id).select().single());
     return ok(await sb.from(table).insert(row).select().single());
+  }
+
+  // 알림 서버 함수 부르기 (실패하면 서버가 적어 준 한글 안내를 그대로 보여 줌)
+  async function callPush(body) {
+    var r = await sb.functions.invoke('push', { body: body });
+    if (!r.error) return r.data;
+    var msg = '';
+    try { msg = (await r.error.context.json()).error; } catch (e) { }
+    throw new Error(msg || '알림 서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.');
   }
 
   var api = {
@@ -131,6 +141,30 @@ window.createSupabaseApi = function (DEFAULTS, cfg) {
       },
       save: function (o) { return saveRow('notices', o); },
       remove: async function (id) { ok(await sb.from('notices').delete().eq('id', id)); }
+    },
+
+    // 앱을 켤 때 뜨는 팝업 공지 (휴대폰 알림 내용도 같은 글을 사용)
+    popups: {
+      active: async function () {
+        return ok(await sb.from('popups').select('*').eq('show_popup', true)
+          .or('ends_at.is.null,ends_at.gt.' + new Date().toISOString()).order('created_at', { ascending: false }).limit(20));
+      },
+      list: async function () { return ok(await sb.from('popups').select('*').order('created_at', { ascending: false })); },
+      get: async function (id) {
+        var p = ok(await sb.from('popups').select('*').eq('id', id).maybeSingle());
+        if (!p) throw new Error('공지를 찾을 수 없어요.'); return p;
+      },
+      save: function (o) { return saveRow('popups', o); },
+      remove: async function (id) { ok(await sb.from('popups').delete().eq('id', id)); }
+    },
+
+    // 휴대폰 알림 (Edge Function 'push')
+    push: {
+      publicKey: async function () { return (await callPush({ action: 'key' })).key; },
+      subscribe: async function (s) { ok(await sb.rpc('push_subscribe', { p_endpoint: s.endpoint, p_p256dh: s.p256dh, p_auth: s.auth })); },
+      unsubscribe: async function (endpoint) { ok(await sb.rpc('push_unsubscribe', { p_endpoint: endpoint })); },
+      deviceCount: async function () { return ok(await sb.rpc('push_device_count')) || 0; },
+      send: async function (id) { return callPush({ action: 'send', id: id }); }
     },
 
     questions: {

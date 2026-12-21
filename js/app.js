@@ -164,6 +164,7 @@
       ['/admin/scores', 'music', '찬양팀 콘티·악보'],
       ['/admin/qna', 'mail', '질문 게시판'],
       ['/admin/notices', 'news', '교회 소식'],
+      ['/admin/popups', 'bell', '팝업 · 알림'],
       ['/admin/gallery', 'image', '갤러리'],
       ['/admin/inquiries', 'phone', '예배 문의'],
       ['/admin/members', 'users', '회원 관리'],
@@ -250,11 +251,13 @@
       '<div class="drawer-group">' +
         (App.canInstall() ? '<button class="drawer-install" data-install>' + icon('install') + ' 앱 설치 (홈 화면에 추가)</button>' : '') +
         '<button data-share-app>' + icon('send') + ' 앱 링크 공유하기</button>' +
+        '<button data-push-open>' + icon('bell') + ' 알림 설정</button>' +
         '<a href="#/install">' + icon('phone') + ' 앱 설치 안내</a>' +
       '</div>';
     d.querySelector('[data-close-drawer]').onclick = function () { document.body.classList.remove('drawer-open'); };
     var ib = d.querySelector('[data-install]'); if (ib) ib.onclick = function () { document.body.classList.remove('drawer-open'); App.install(); };
     var sb = d.querySelector('[data-share-app]'); if (sb) sb.onclick = function () { window.Install && Install.share(); };
+    d.querySelector('[data-push-open]').onclick = function () { document.body.classList.remove('drawer-open'); Push.open(); };
     App.setActiveNav(App.currentPath());
   };
   App.openDrawer = function () { document.body.classList.add('drawer-open'); };
@@ -439,7 +442,14 @@
       navigator.serviceWorker.register('sw.js').catch(function (e) { console.warn('SW 등록 실패', e); });
     }
 
+    Popup.init();
     await App.render();
-    if (window.Install) Install.maybeAuto();
+    Push.sync();
+    // 켤 때 뜨는 창은 한 번에 하나씩: 팝업 공지 → (닫으면) 앱 설치 안내 또는 알림 권하기
+    var inapp = window.Install && Install.env.inapp;
+    if (inapp) { Install.maybeAuto(); await new Promise(function (r) { setTimeout(r, 1500); }); } // 카카오톡 등은 브라우저로 넘기는 안내가 먼저
+    var shown = await Popup.launch();
+    if (window.Install && !inapp) Install.maybeAuto();
+    if (!shown) Push.maybeAsk();
   };
 })();
