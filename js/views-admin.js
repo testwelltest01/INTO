@@ -1,6 +1,6 @@
 /* =====================================================================
  * 관리자 화면 (PC 최적화 + 모바일 대응)
- *  대시보드 · 나눔지 · 질문 게시판 · 소식 · 갤러리 · 예배 문의 · 회원 · 사이트 콘텐츠 · 설정
+ *  대시보드 · 나눔지 · 질문 게시판 · 소식 · 팝업/알림 · 갤러리 · 예배 문의 · 회원 · 사이트 콘텐츠 · 설정
  * ===================================================================== */
 (function () {
   var esc = U.esc, icon = U.icon, text = U.text;
@@ -42,6 +42,7 @@
           '<a class="btn btn-sm btn-primary" href="#/admin/questions/new">' + icon('plus') + '새 나눔지</a>') +
         panel('빠른 작업', '<div class="quick">' +
           '<a href="#/admin/notices/new">' + icon('news') + '소식 쓰기</a>' +
+          '<a href="#/admin/popups/new">' + icon('bell') + '팝업 · 알림</a>' +
           '<a href="#/admin/gallery">' + icon('image') + '사진 올리기</a>' +
           '<a href="#/admin/content">' + icon('edit') + '홈 문구 수정</a>' +
           '<a href="#/admin/members">' + icon('users') + '회원 관리</a></div>') +
@@ -374,6 +375,87 @@
   }
   App.route('/admin/notices/new', async function (ctx) { await noticeEditor(ctx, null); }, Object.assign({ title: '새 소식' }, A));
   App.route('/admin/notices/:id', async function (ctx) { var n = await App.api.notices.get(ctx.params.id); if (!ctx.alive()) return; await noticeEditor(ctx, n); }, Object.assign({ title: '소식 수정' }, A));
+
+  /* ---------------- 팝업 공지 · 휴대폰 알림 ---------------- */
+  function popupChip(p) {
+    return { live: '<span class="chip chip-ok">표시 중</span>', soon: '<span class="chip chip-warn">' + U.fmtWhen(p.starts_at) + ' 시작</span>', ended: '<span class="chip">기간 끝남</span>', off: '<span class="chip">안 띄움</span>' }[Popup.status(p)];
+  }
+  function pushedText(p) { return p.pushed_at ? U.fmtWhen(p.pushed_at) + ' · ' + p.push_count + '대' : ''; }
+
+  App.route('/admin/popups', async function (ctx) {
+    var r = await Promise.all([App.api.popups.list(), App.api.push.deviceCount()]);
+    if (!ctx.alive()) return;
+    ctx.el.innerHTML = toolbar('<p class="muted">알림을 켠 기기 <b>' + r[1] + '대</b></p>', '<a class="btn btn-primary" href="#/admin/popups/new">' + icon('plus') + '새 팝업 · 알림</a>') +
+      panel('팝업 공지 · 휴대폰 알림', table(['작성일', '제목', '팝업', '보낸 알림', ''], r[0].map(function (p) {
+        return { attrs: 'class="click" data-go="/admin/popups/' + p.id + '"', cells: ['<span class="nw">' + U.fmtDate(p.created_at) + '</span>', '<b>' + esc(p.title) + '</b>', popupChip(p), '<span class="nw">' + (pushedText(p) || '<span class="muted">안 보냄</span>') + '</span>', '<a class="btn btn-sm btn-ghost" href="#/admin/popups/' + p.id + '">수정</a>'] };
+      }), { empty: '아직 만든 팝업이 없어요. 앱을 켤 때 보여 줄 공지를 만들어 보세요.' }));
+    bindRowLinks(ctx.el);
+  }, Object.assign({ title: '팝업 · 알림' }, A));
+
+  async function popupEditor(ctx, p) {
+    var isNew = !p; p = p || { title: '', body: '', image_url: '', link_url: '', show_popup: true, starts_at: null, ends_at: null, pushed_at: null };
+    var r = await Promise.all([App.api.notices.list(), App.api.push.deviceCount()]);
+    if (!ctx.alive()) return;
+    var devices = r[1], img = p.image_url || '';
+    var links = [['', '없음'], ['#/news', '교회 소식 목록'], ['#/q', '이번 주 나눔지'], ['#/worship', '주일 예배 안내'], ['#/contact', '예배 문의']]
+      .concat(r[0].slice(0, 10).map(function (n) { return ['#/news/' + n.id, '소식: ' + n.title]; }));
+    var known = links.some(function (l) { return l[0] === (p.link_url || ''); });
+    ctx.el.innerHTML = '<a class="back" href="#/admin/popups">' + icon('chevron-left') + '팝업 · 알림 목록</a>' +
+      panel(isNew ? '새 팝업 · 알림' : '팝업 · 알림 수정',
+        '<form class="form" id="pe">' +
+          '<label class="field"><span>제목 <em>*</em></span><input name="title" required maxlength="80" value="' + esc(p.title) + '" placeholder="예) 이번 주일은 오후 1시에 모여요"></label>' +
+          '<label class="field"><span>내용</span><textarea name="body" rows="5" maxlength="2000">' + esc(p.body) + '</textarea></label>' +
+          '<div class="field"><span>이미지 (선택)</span><div class="img-field" id="pe-img"></div></div>' +
+          '<label class="field"><span>"자세히 보기" 버튼으로 이동할 곳</span><select name="link">' +
+            links.map(function (l) { return '<option value="' + esc(l[0]) + '"' + (l[0] === (p.link_url || '') ? ' selected' : '') + '>' + esc(l[1]) + '</option>'; }).join('') +
+            '<option value="custom"' + (known ? '' : ' selected') + '>다른 주소 직접 입력</option></select></label>' +
+          '<label class="field" data-custom' + (known ? ' hidden' : '') + '><span>주소</span><input name="url" type="url" value="' + (known ? '' : esc(p.link_url)) + '" placeholder="https://"></label>' +
+          '<div class="opt-box"><label class="switch"><input type="checkbox" name="show_popup"' + (p.show_popup ? ' checked' : '') + '><i></i><span><b>앱을 켤 때 팝업으로 보여주기</b><small>보는 사람이 "오늘 하루 보지 않기"를 누를 수 있어요</small></span></label>' +
+            '<div class="grid2" data-period><label class="field"><span>시작 <small class="muted">(비우면 바로)</small></span><input type="datetime-local" name="starts_at" value="' + U.toLocalInput(p.starts_at) + '"></label>' +
+            '<label class="field"><span>끝 <small class="muted">(비우면 끌 때까지)</small></span><input type="datetime-local" name="ends_at" value="' + U.toLocalInput(p.ends_at) + '"></label></div></div>' +
+          '<div class="opt-box"><label class="switch"><input type="checkbox" name="push"' + (devices ? '' : ' disabled') + '><i></i><span><b>저장하면서 휴대폰 알림도 보내기</b><small>' +
+            (p.pushed_at ? '지난 알림: ' + pushedText(p) + '에 보냄 · ' : '') + (devices ? '알림을 켠 기기 ' + devices + '대로 바로 보내요' : '아직 알림을 켠 기기가 없어요') + '</small></span></label></div>' +
+          '<div class="row-gap end">' + (isNew ? '' : '<button type="button" class="btn btn-ghost danger-text" data-del>' + icon('trash') + '삭제</button>') +
+            '<button type="button" class="btn btn-ghost" data-preview>' + icon('eye') + '미리보기</button><button class="btn btn-primary" data-save></button></div>' +
+        '</form>');
+    function drawImg() { imageField(ctx.el.querySelector('#pe-img'), img, function (v) { img = v; drawImg(); }, 'popups'); }
+    drawImg();
+    var f = ctx.el.querySelector('#pe'), saveBtn = f.querySelector('[data-save]');
+    function sync() {
+      f.querySelector('[data-custom]').hidden = f.link.value !== 'custom';
+      f.querySelector('[data-period]').hidden = !f.show_popup.checked;
+      saveBtn.textContent = (isNew ? '등록' : '저장') + (f.push.checked ? '하고 알림 보내기' : '');
+    }
+    f.addEventListener('change', sync); sync();
+    function collect() {
+      var d = U.formData(f), on = d.show_popup;
+      return { id: p.id, title: d.title, body: d.body, image_url: img, link_url: d.link === 'custom' ? d.url : d.link, show_popup: on,
+        starts_at: on ? U.fromLocalInput(d.starts_at) : null, ends_at: on ? U.fromLocalInput(d.ends_at) : null };
+    }
+    f.querySelector('[data-preview]').onclick = function () { var d = collect(); if (!d.title) return U.toast('제목을 입력해 주세요.', 'error'); Popup.show([d], { preview: true }); };
+    f.onsubmit = guard(async function (e) {
+      e.preventDefault();
+      var d = collect(), push = f.push.checked;
+      if (!d.title) return U.toast('제목을 입력해 주세요.', 'error');
+      if (f.link.value === 'custom' && !Popup.linkOk(d.link_url)) return U.toast('주소는 https:// 로 시작해야 해요.', 'error');
+      if (d.starts_at && d.ends_at && d.ends_at <= d.starts_at) return U.toast('끝나는 시각이 시작보다 빨라요.', 'error');
+      if (push && d.starts_at && new Date(d.starts_at) > new Date()) return U.toast('알림은 저장할 때 바로 나가요. 시작 시각을 비우거나, 시작한 뒤에 보내 주세요.', 'error');
+      if (push && !(await U.confirm((p.pushed_at ? '이미 ' + pushedText(p) + '에 보낸 글이에요. 한 번 더 보낼까요?\n' : '') + '"' + d.title + '"\n지금 휴대폰 ' + devices + '대에 알림이 울려요. 보낸 알림은 되돌릴 수 없어요.', '알림 보내기'))) return;
+      U.busy(saveBtn, true);
+      try {
+        var row = await App.api.popups.save(d);
+        if (push) {
+          try { var s = await App.api.push.send(row.id); U.toast(s.sent + '대에 알림을 보냈어요.' + (s.failed ? ' (' + s.failed + '대 실패)' : '')); }
+          catch (err) { U.toast('저장은 됐지만 알림은 못 보냈어요. ' + U.errMsg(err), 'error'); App.go('/admin/popups/' + row.id, true); return; }
+        } else U.toast('저장했어요.');
+        App.go('/admin/popups', true);
+      } finally { U.busy(saveBtn, false); }
+    });
+    var del = ctx.el.querySelector('[data-del]');
+    if (del) del.onclick = guard(async function () { if (!(await U.confirm('이 팝업을 삭제할까요?', '삭제', true))) return; await App.api.popups.remove(p.id); App.go('/admin/popups', true); });
+  }
+  App.route('/admin/popups/new', async function (ctx) { await popupEditor(ctx, null); }, Object.assign({ title: '새 팝업 · 알림' }, A));
+  App.route('/admin/popups/:id', async function (ctx) { var p = await App.api.popups.get(ctx.params.id); if (!ctx.alive()) return; await popupEditor(ctx, p); }, Object.assign({ title: '팝업 · 알림 수정' }, A));
 
   /* ---------------- 갤러리 ---------------- */
   App.route('/admin/gallery', async function (ctx) {

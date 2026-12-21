@@ -1345,3 +1345,38 @@ button.mix-chip-b { cursor: pointer; }
 .mix-ov-with b { font-weight: 800; }
 .mix.present .mix-role { font-size: 1rem; padding: 3px 12px 3px 8px; }
 .mix.present .mix-role .ic { width: 18px; height: 18px; }
+
+/* ===== 팝업 공지 ===== */
+.modal-popup { max-width: 420px; overflow: hidden; display: flex; flex-direction: column; outline: none; }
+.modal-popup .modal-body { padding: 0; display: flex; flex-direction: column; min-height: 0; }
+.pop-track { display: flex; align-items: flex-start; transition: height .2s; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; min-height: 0; outline-offset: -3px; }
+.pop-track::-webkit-scrollbar { display: none; }
+.pop-slide { flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always; overflow-y: auto; max-height: min(70vh, 620px); }
+.pop-img { display: block; width: 100%; height: auto; }
+.pop-txt { padding: 22px 20px 20px; display: grid; gap: 10px; }
+.pop-txt h3 { font-size: 1.2rem; font-weight: 700; line-height: 1.4; overflow-wrap: anywhere; }
+.pop-body { line-height: 1.7; color: var(--ink-2); overflow-wrap: anywhere; }
+.pop-txt .btn { margin-top: 6px; }
+.pop-nav { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 4px 0; font-size: .85rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.pop-nav button { width: 44px; height: 36px; border: 0; background: none; color: var(--ink); cursor: pointer; display: grid; place-items: center; }
+.pop-nav button:disabled { opacity: .25; cursor: default; }
+.pop-nav .ic { width: 20px; height: 20px; }
+.pop-foot { display: flex; border-top: 1px solid var(--line); flex: none; }
+.pop-foot button { flex: 1; min-height: 52px; border: 0; background: none; font: inherit; font-size: .95rem; color: var(--ink-2); cursor: pointer; }
+.pop-foot button + button { border-left: 1px solid var(--line); font-weight: 700; color: var(--ink); }
+
+/* ===== 휴대폰 알림 ===== */
+.push-card { display: flex; align-items: center; gap: 12px; margin: 12px 0; padding: 16px 18px; background: var(--paper); border-radius: var(--radius); box-shadow: var(--shadow); }
+.push-card > .ic { width: 22px; height: 22px; flex: none; }
+.push-card > div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.push-card div span { font-size: .84rem; color: var(--muted); line-height: 1.5; }
+.push-card .btn { flex: none; }
+.modal .push-card { box-shadow: none; background: var(--bg-2); margin: 4px 0 0; }
+.push-ask { text-align: center; padding: 20px 0 4px; display: grid; justify-items: center; gap: 8px; }
+.push-ask > .ic { width: 34px; height: 34px; }
+.push-ask p { color: var(--ink-2); margin: 0 0 12px; line-height: 1.6; }
+.opt-box { display: grid; gap: 14px; padding: 14px; border-radius: var(--radius-sm); background: var(--bg-2); }
+.opt-box .switch > span { display: flex; flex-direction: column; }
+.opt-box small { color: var(--muted); font-size: .82rem; }
+.opt-box [hidden], .form > [hidden] { display: none; }
+.opt-box input[type=datetime-local] { width: 100%; min-width: 0; min-height: 46px; padding: 10px 12px; border: 1px solid var(--line-2); border-radius: var(--radius-sm); background: var(--paper-2); font: inherit; font-size: 16px; }

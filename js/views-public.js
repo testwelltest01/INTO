@@ -194,7 +194,8 @@
     var list = await App.api.notices.list();
     if (!ctx.alive()) return;
     ctx.el.innerHTML = App.pageHead('교회 소식', '인투처치의 공지와 소식을 전해요') +
-      '<section class="container">' + (list.length ? '<div class="list-card">' + list.map(noticeRow).join('') + '</div>' : '<div class="empty">아직 등록된 소식이 없어요.</div>') + '</section>';
+      '<section class="container"><div data-push></div>' + (list.length ? '<div class="list-card">' + list.map(noticeRow).join('') + '</div>' : '<div class="empty">아직 등록된 소식이 없어요.</div>') + '</section>';
+    Push.mount(ctx.el.querySelector('[data-push]'), { nudge: true });
   }, { title: '교회 소식' });
 
   App.route('/news/:id', async function (ctx) {

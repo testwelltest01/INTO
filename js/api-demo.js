@@ -100,6 +100,7 @@ window.createDemoApi = function (DEFAULTS) {
   function byDesc(k) { return function (a, b) { return a[k] < b[k] ? 1 : a[k] > b[k] ? -1 : 0; }; }
 
   function thisSunday() { return U.sundayOf(new Date()); }
+  function popups() { var d = load(); if (!d.popups) d.popups = []; return d.popups; }  // 예전 데모 데이터에는 없던 표
 
   var api = {
     mode: 'demo',
@@ -187,6 +188,38 @@ window.createDemoApi = function (DEFAULTS) {
         persist(); return clone(n);
       },
       remove: async function (id) { needAdmin(); var d = load(); d.notices = d.notices.filter(function (n) { return String(n.id) !== String(id); }); persist(); }
+    },
+
+    popups: {
+      active: async function () { return clone(popups().filter(function (p) { return Popup.status(p) === 'live'; }).sort(byDesc('created_at'))); },
+      list: async function () { needAdmin(); return clone(popups().slice().sort(byDesc('created_at'))); },
+      get: async function (id) {
+        var p = popups().filter(function (x) { return String(x.id) === String(id); })[0];
+        if (!p || (!isAdmin() && !p.show_popup && !p.pushed_at)) throw new Error('공지를 찾을 수 없어요.');
+        return clone(p);
+      },
+      save: async function (o) {
+        needAdmin(); var list = popups(), p;
+        if (o.id) { p = list.filter(function (x) { return String(x.id) === String(o.id); })[0]; Object.assign(p, o, { updated_at: now() }); }
+        else { p = Object.assign({ show_popup: true, pushed_at: null, push_count: 0 }, o, { id: nextId('popups'), created_at: now() }); list.push(p); }
+        persist(); return clone(p);
+      },
+      remove: async function (id) { needAdmin(); var d = load(); d.popups = popups().filter(function (p) { return String(p.id) !== String(id); }); persist(); }
+    },
+
+    // 데모에는 알림 서버가 없어서 '이 기기'에만 시험 알림을 띄움
+    push: {
+      publicKey: async function () { return null; },
+      subscribe: async function () { },
+      unsubscribe: async function () { },
+      deviceCount: async function () { return await Push.state() === 'on' ? 1 : 0; },
+      send: async function (id) {
+        needAdmin(); var p = popups().filter(function (x) { return String(x.id) === String(id); })[0];
+        p.pushed_at = now(); p.push_count = 1; persist();
+        var reg = await navigator.serviceWorker.ready;
+        await reg.showNotification(p.title, { body: p.body, icon: 'assets/icons/icon-192.png', badge: 'assets/icons/badge-96.png', tag: 'popup-' + p.id, data: { url: './#/?popup=' + p.id } });
+        return { sent: 1, failed: 0, removed: 0 };
+      }
     },
 
     questions: {

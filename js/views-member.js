@@ -144,6 +144,8 @@
         (App.inTeam('worship') ? '<a class="admin-entry team" href="#/scores">' + icon('music') + '<div><b>찬양팀 악보</b><span>콘티별 악보를 페이지별로 크게 보기</span></div>' + icon('chevron-right') + '</a>' : '') +
         (App.isAdmin() ? '<a class="admin-entry" href="#/admin">' + icon('settings') + '<div><b>관리자 페이지</b><span>질문·소식·회원·문의 관리 (PC 화면 권장)</span></div>' + icon('chevron-right') + '</a>' : '') +
 
+        '<div data-push></div>' +
+
         '<h2 class="sub-title">내 나눔 <span class="muted">' + answers.length + '</span></h2>' +
         (answers.length ? '<div class="list-card">' + answers.slice(0, 10).map(function (a) {
           return '<a class="list-row" href="#/q/week/' + a.question_id + '"><span class="lr-icon">' + icon('question') + '</span><span class="lr-body"><span class="lr-title">' + esc(a.question_title || '나눔지') + '</span><span class="lr-sub">' + esc(a.body.slice(0, 60)) + (a.is_anonymous ? ' · 익명' : '') + '</span></span>' + icon('chevron-right', 'lr-arrow') + '</a>';
@@ -162,6 +164,7 @@
         '</div>' +
       '</section>';
 
+    Push.mount(ctx.el.querySelector('[data-push]'));
     ctx.el.querySelector('[data-edit]').onclick = function () {
       U.modal({
         title: '내 정보 수정',
