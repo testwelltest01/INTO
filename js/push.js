@@ -13,6 +13,8 @@
   function set(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { } }
   function env() { return (window.Install && Install.env) || {}; }
   function demo() { return App.api.mode === 'demo'; }
+  // 오늘 이 사람으로 등록했다는 표시. 날짜나 로그인한 사람이 바뀌면 다시 등록 (기도 알림은 사람을 따라감)
+  function mark() { return U.ymd(new Date()) + '|' + ((App.session && App.session.user && App.session.user.id) || ''); }
 
   function registration() {
     return Promise.race([
@@ -45,13 +47,14 @@
 
   async function subscribe(reg) {
     if (demo()) return;                                        // 데모: 서버가 없으니 권한만 받음
+    var who = mark();
     var key = keyBytes(await App.api.push.publicKey());
     var sub = await reg.pushManager.getSubscription();
     if (sub && !sameKey(sub, key)) { await sub.unsubscribe(); sub = null; }
     if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
     var j = sub.toJSON();
     await App.api.push.subscribe({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth });
-    set(LS_SYNC, U.ymd(new Date()));
+    set(LS_SYNC, who);
   }
 
   // 반드시 버튼을 누른 순간에 불러야 함 (휴대폰이 권한 창을 그때만 띄워 줌)
@@ -74,10 +77,10 @@
     await App.api.push.unsubscribe(endpoint);
   };
 
-  // 켜 둔 기기는 하루 한 번 서버 등록을 새로 고침 (휴대폰이 주소를 바꾸는 경우 대비)
+  // 켜 둔 기기는 하루 한 번, 그리고 로그인·로그아웃할 때 서버 등록을 새로 고침 (휴대폰이 주소를 바꾸는 경우 대비)
   Push.sync = async function () {
     try {
-      if (!get(LS_ON) || demo() || get(LS_SYNC) === U.ymd(new Date())) return;
+      if (!get(LS_ON) || demo() || get(LS_SYNC) === mark()) return;
       if (!('PushManager' in window) || !('Notification' in window) || Notification.permission !== 'granted') return;
       await subscribe(await registration());
     } catch (e) { console.warn('알림 등록 갱신', e); }

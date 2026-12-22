@@ -49,7 +49,7 @@ window.createSupabaseApi = function (DEFAULTS, cfg) {
     weekly_questions: ['week_of', 'title', 'body', 'scripture', 'image_url', 'published', 'allow_anonymous', 'closed',
       'sermon_title', 'preacher', 'scripture_text', 'questions', 'application', 'prayer', 'attachment_url', 'attachment_name', 'publish_at'],
     inquiries: ['name', 'phone', 'email', 'kind', 'preferred_date', 'message'],
-    photos: ['url', 'thumb_url', 'caption', 'tag', 'sort'],
+    photos: ['url', 'thumb_url', 'caption', 'tag', 'sort', 'taken_on'],
     scores: ['title', 'artist', 'song_key', 'memo', 'worship_date', 'sort_order', 'file_path', 'file_name', 'file_size', 'page_count', 'pages', 'youtube_url'],
     setlists: ['worship_date', 'title', 'memo', 'items'],
     popups: ['title', 'body', 'image_url', 'link_url', 'show_popup', 'starts_at', 'ends_at']
@@ -68,6 +68,16 @@ window.createSupabaseApi = function (DEFAULTS, cfg) {
     var msg = '';
     try { msg = (await r.error.context.json()).error; } catch (e) { }
     throw new Error(msg || '알림 서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.');
+  }
+
+  // 유튜브 서버 함수 부르기. code 'no_key' 는 아직 유튜브 키를 넣지 않은 상태
+  async function callYoutube(body) {
+    var r = await sb.functions.invoke('youtube', { body: body });
+    if (!r.error) return r.data;
+    var d = {};
+    try { d = await r.error.context.json(); } catch (e) { }
+    var err = new Error(d.error || '영상을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.'); err.code = d.code;
+    throw err;
   }
 
   var api = {
@@ -110,6 +120,8 @@ window.createSupabaseApi = function (DEFAULTS, cfg) {
       },
       withdraw: async function () {
         if (!state.user) return;
+        ok(await sb.from('prayers').delete().eq('user_id', state.user.id)); // 기도제목은 남기지 않음
+        ok(await sb.from('prayer_reminders').delete().eq('user_id', state.user.id));
         ok(await sb.from('profiles').update({ status: 'withdrawn', name: '탈퇴한 회원', phone: null }).eq('id', state.user.id));
         await api.auth.signOut();
       },
@@ -165,6 +177,35 @@ window.createSupabaseApi = function (DEFAULTS, cfg) {
       unsubscribe: async function (endpoint) { ok(await sb.rpc('push_unsubscribe', { p_endpoint: endpoint })); },
       deviceCount: async function () { return ok(await sb.rpc('push_device_count')) || 0; },
       send: async function (id) { return callPush({ action: 'send', id: id }); }
+    },
+
+    // 기도제목: 승인된 성도끼리 보고, 서로 추가·수정. 적고 고친 사람 이름은 DB 가 채움
+    prayers: {
+      list: async function (week) {
+        needMember();
+        return ok(await sb.from('prayers').select('*').eq('week_of', week).order('created_at', { ascending: true })).map(function (p) {
+          p.mine = p.user_id === state.user.id;
+          p.can_delete = p.mine || p.created_by === state.user.id || isAdmin(); return p;
+        });
+      },
+      listMine: async function () { needMember(); return ok(await sb.from('prayers').select('*').eq('user_id', state.user.id).order('week_of', { ascending: false }).order('created_at', { ascending: true }).limit(60)); },
+      save: async function (o) {
+        needMember();
+        if (!o.id) return ok(await sb.from('prayers').insert({ week_of: o.week_of, body: o.body, user_id: o.person_name ? null : state.user.id, person_name: o.person_name || state.profile.name || '이름 없음' }).select().single());
+        // 여러 사람이 함께 고치므로, 내가 연 뒤에 바뀌었으면 덮어쓰지 않음
+        var r = ok(await sb.from('prayers').update({ body: o.body }).eq('id', o.id).eq('updated_at', o.updated_at).select());
+        if (!r.length) throw Object.assign(new Error('그 사이 다른 분이 고치거나 지웠어요. 새로 불러왔으니 확인해 주세요.'), { code: 'changed' });
+        return r[0];
+      },
+      remove: async function (id) { if (!ok(await sb.from('prayers').delete().eq('id', id).select('id')).length) throw new Error('지울 수 없는 기도제목이에요.'); },
+      reminder: async function () { return state.user ? ok(await sb.from('prayer_reminders').select('enabled,days,at_time').eq('user_id', state.user.id).maybeSingle()) : null; },
+      saveReminder: async function (o) { needMember(); ok(await sb.from('prayer_reminders').upsert({ user_id: state.user.id, enabled: o.enabled, days: o.days, at_time: o.at_time })); }
+    },
+
+    // 실시간 예배·영상 목록 (Edge Function 'youtube')
+    youtube: {
+      status: function () { return callYoutube({}); },
+      all: function () { return callYoutube({ all: true }); }
     },
 
     questions: {
@@ -276,7 +317,7 @@ window.createSupabaseApi = function (DEFAULTS, cfg) {
         o.sort = ((top[0] && top[0].sort) || 0) + 1;
         return ok(await sb.from('photos').insert(pick(o, FIELDS.photos)).select().single());
       },
-      update: async function (id, o) { return ok(await sb.from('photos').update(pick(o, ['caption', 'tag', 'sort'])).eq('id', id).select().single()); },
+      update: async function (id, o) { return ok(await sb.from('photos').update(pick(o, ['caption', 'tag', 'sort', 'taken_on'])).eq('id', id).select().single()); },
       // ids: 앞에서부터의 순서. 그 사이 지워진 사진은 건너뛰고, 새로 올라온 사진은 맨 앞에 둠
       reorder: async function (ids) {
         var rows = ok(await sb.from('photos').select('id,url,sort').order('sort', { ascending: false }).order('created_at', { ascending: false }));

@@ -194,7 +194,7 @@
 
   /* ---------- 모달 ---------- */
   U.modal = function (opts) {
-    // opts: {title, html, wide, onMount(root, close)}
+    // opts: {title, html, wide, onMount(root, close), leave: 다른 화면으로 가면(뒤로 가기 등) 닫기}
     return new Promise(function (resolve) {
       var wrap = document.createElement('div');
       wrap.className = 'modal-wrap';
@@ -210,9 +210,12 @@
         document.body.classList.remove('no-scroll');
         setTimeout(function () { wrap.remove(); }, 200);
         document.removeEventListener('keydown', onKey);
+        window.removeEventListener('hashchange', onLeave);
         resolve(val);
       }
       function onKey(e) { if (e.key === 'Escape') close(null); }
+      function onLeave() { close(null); }
+      if (opts.leave) window.addEventListener('hashchange', onLeave);
       document.addEventListener('keydown', onKey);
       wrap.addEventListener('click', function (e) {
         if (e.target === wrap || e.target.closest('[data-close]')) close(null);
@@ -229,15 +232,16 @@
     }).then(function (v) { return v === true; });
   };
 
-  U.lightbox = function (urls, index) {
+  // notes: 사진마다 아래에 보여 줄 글 (날짜·설명). 없어도 됨
+  U.lightbox = function (urls, index, notes) {
     var i = index || 0;
     U.modal({
-      wide: true,
-      html: '<div class="lightbox"><img alt=""><button class="lb-prev" aria-label="이전">' + U.icon('chevron-left') + '</button><button class="lb-next" aria-label="다음">' + U.icon('chevron-right') + '</button><button class="lb-close icon-btn" data-close aria-label="닫기">' + U.icon('close') + '</button><div class="lb-count"></div></div>',
+      wide: true, leave: true,
+      html: '<div class="lightbox"><img alt=""><button class="lb-prev" aria-label="이전">' + U.icon('chevron-left') + '</button><button class="lb-next" aria-label="다음">' + U.icon('chevron-right') + '</button><button class="lb-close icon-btn" data-close aria-label="닫기">' + U.icon('close') + '</button><div class="lb-count"><b></b><span></span></div></div>',
       onMount: function (root) {
         root.classList.add('modal-lightbox');
-        var img = root.querySelector('img'), cnt = root.querySelector('.lb-count');
-        function show() { img.src = urls[i]; cnt.textContent = (i + 1) + ' / ' + urls.length; }
+        var img = root.querySelector('img'), cnt = root.querySelector('.lb-count span'), note = root.querySelector('.lb-count b');
+        function show() { img.src = urls[i]; note.textContent = (notes && notes[i]) || ''; cnt.textContent = (i + 1) + ' / ' + urls.length; }
         root.querySelector('.lb-prev').onclick = function () { i = (i - 1 + urls.length) % urls.length; show(); };
         root.querySelector('.lb-next').onclick = function () { i = (i + 1) % urls.length; show(); };
         var sx = null;
@@ -271,6 +275,45 @@
       img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('이미지를 읽을 수 없어요.')); };
       img.src = url;
     });
+  };
+
+  /* ---------- 사진을 찍은 날짜 ----------
+   * 사진 파일 안의 촬영 정보(EXIF)에서 'YYYY-MM-DD' 로 읽음. 없으면 null
+   *  - 크기를 줄이면 이 정보가 사라지므로 원본 파일에서 읽어야 함
+   *  - 카카오톡으로 받은 사진이나 화면 캡처에는 대개 들어 있지 않음 */
+  function realDate(y, m, d) {
+    var t = new Date(+y, +m - 1, +d);
+    return +y >= 1990 && t.getMonth() === +m - 1 && t.getDate() === +d && t.getTime() < Date.now() + 864e5 ? y + '-' + m + '-' + d : null;
+  }
+  function exifDate(buf) {
+    var b = new Uint8Array(buf), v = new DataView(buf);
+    for (var i = 0; i < b.length - 14; i++) {
+      // 'Exif' 0 0 다음에 II(또는 MM) 42 로 시작하는 곳 (JPEG 와 아이폰 HEIC 공통)
+      if (b[i] !== 0x45 || b[i + 1] !== 0x78 || b[i + 2] !== 0x69 || b[i + 3] !== 0x66 || b[i + 4] || b[i + 5]) continue;
+      var t = i + 6, le = b[t] === 0x49;
+      if (v.getUint16(t + 2, le) !== 42) continue;
+      var dir = function (off) {
+        var o = {}, n = v.getUint16(t + off, le);
+        for (var k = 0; k < n; k++) { var p = t + off + 2 + k * 12; o[v.getUint16(p, le)] = v.getUint32(p + 8, le); }
+        return o;
+      };
+      var main = dir(v.getUint32(t + 4, le)), shot = main[0x8769] ? dir(main[0x8769]) : {};
+      var at = [shot[0x9003], shot[0x9004], main[0x0132]]; // 찍은 시각 → 디지털로 만든 시각 → 파일 시각
+      for (var j = 0; j < at.length; j++) {
+        var m = at[j] && /^(\d{4})[:\-/.](\d{2})[:\-/.](\d{2})/.exec(String.fromCharCode.apply(null, b.subarray(t + at[j], t + at[j] + 10)));
+        var d = m && realDate(m[1], m[2], m[3]); if (d) return d;
+      }
+      return null;
+    }
+    return null;
+  }
+  U.photoDate = async function (file) {
+    var d = null;
+    try { d = exifDate(await file.slice(0, 1 << 20).arrayBuffer()); } catch (e) { }
+    if (d) return d;
+    // 갤럭시·픽셀 카메라는 파일 이름이 찍은 날짜 (20260815_123456.jpg)
+    var m = /^(?:IMG_|PXL_)?(\d{4})(\d{2})(\d{2})_\d{6}/.exec(file.name || '');
+    return m ? realDate(m[1], m[2], m[3]) : null;
   };
 
   U.blobToDataURL = function (blob) {
@@ -332,6 +375,7 @@
     news: '<path d="M4 5h13v14H6a2 2 0 0 1-2-2V5z"/><path d="M17 8h3v9a2 2 0 0 1-2 2"/><path d="M7 9h7M7 12h7M7 15h4"/>',
     question: '<path d="M21 12a8.5 8.5 0 0 1-12.5 7.5L3 21l1.6-5A8.5 8.5 0 1 1 21 12z"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.6"/><circle cx="12" cy="16.6" r=".6" fill="currentColor"/>',
     image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>',
+    play: '<rect x="3" y="5" width="18" height="14" rx="3.5"/><path d="m10.3 9 5 3-5 3z"/>',
     user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
     users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5.5 6.5-5.5s5.5 2 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c1.8.8 3 2.6 3.5 5.2"/>',
     grip: '<path stroke-width="3" stroke-linecap="round" d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"/>',

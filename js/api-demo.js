@@ -102,6 +102,15 @@ window.createDemoApi = function (DEFAULTS) {
   function thisSunday() { return U.sundayOf(new Date()); }
   function popups() { var d = load(); if (!d.popups) d.popups = []; return d.popups; }  // 예전 데모 데이터에는 없던 표
 
+  function prayers() {
+    var d = load(); if (d.prayers) return d.prayers;
+    var last = U.ymd(new Date(U.toDate(thisSunday()).getTime() - 7 * 864e5)), t = now();
+    var row = function (id, week, uid, name, body, by) { return { id: id, week_of: week, user_id: uid, person_name: name, body: body, created_by: by || uid, created_name: by ? '관리자' : name, edited_name: null, created_at: t, updated_at: t }; };
+    var m = find('profiles', 'u-member');
+    d.prayers = [row('p1', last, 'u-member', m ? m.name : '성도', '새로 시작한 일에 지혜를 주시도록'), row('p2', last, null, '박새봄', '부모님의 건강을 위해', 'u-admin'), row('p3', thisSunday(), null, '박새봄', '이번 주 면접을 담대하게 볼 수 있도록', 'u-admin')];
+    persist(); return d.prayers;
+  }
+
   var api = {
     mode: 'demo',
 
@@ -161,6 +170,7 @@ window.createDemoApi = function (DEFAULTS) {
         d.profiles = d.profiles.filter(function (p) { return p.id !== id; });
         d.answers = d.answers.filter(function (a) { return a.user_id !== id; });
         d.qna = d.qna.filter(function (a) { return a.user_id !== id; });
+        d.prayers = prayers().filter(function (a) { return a.user_id !== id; });
         persist();
       }
     },
@@ -219,6 +229,42 @@ window.createDemoApi = function (DEFAULTS) {
         var reg = await navigator.serviceWorker.ready;
         await reg.showNotification(p.title, { body: p.body, icon: 'assets/icons/icon-192.png', badge: 'assets/icons/badge-96.png', tag: 'popup-' + p.id, data: { url: './#/?popup=' + p.id } });
         return { sent: 1, failed: 0, removed: 0 };
+      }
+    },
+
+    prayers: {
+      list: async function (week) {
+        var p = needMember();
+        return delay(clone(prayers().filter(function (x) { return x.week_of === week; })).map(function (x) { x.mine = x.user_id === p.id; x.can_delete = x.mine || x.created_by === p.id || isAdmin(); return x; }));
+      },
+      listMine: async function () { var p = needMember(); return clone(prayers().filter(function (x) { return x.user_id === p.id; }).sort(byDesc('week_of'))); },
+      save: async function (o) {
+        var p = needMember(), x;
+        if (o.id) {
+          x = prayers().filter(function (y) { return y.id === o.id; })[0];
+          if (!x || x.updated_at !== o.updated_at) throw Object.assign(new Error('그 사이 다른 분이 고치거나 지웠어요. 새로 불러왔으니 확인해 주세요.'), { code: 'changed' });
+          x.body = o.body; x.updated_at = now(); x.edited_name = x.user_id === p.id ? null : p.name;
+        } else {
+          var same = o.person_name ? load().profiles.filter(function (y) { return y.name === o.person_name && y.status === 'active'; }) : [p], t = now();
+          x = { id: 'p' + U.uid(), week_of: o.week_of, user_id: same.length === 1 ? same[0].id : null, person_name: o.person_name || p.name, body: o.body, created_by: p.id, created_name: p.name, edited_name: null, created_at: t, updated_at: t };
+          prayers().push(x);
+        }
+        persist(); return clone(x);
+      },
+      remove: async function (id) { needMember(); var d = load(); d.prayers = prayers().filter(function (x) { return x.id !== id; }); persist(); },
+      reminder: async function () { var p = me(); return p && (load().prayer_reminders || {})[p.id] || null; },
+      saveReminder: async function (o) { var p = needMember(), d = load(); (d.prayer_reminders = d.prayer_reminders || {})[p.id] = clone(o); persist(); }
+    },
+
+    // 데모에서는 유튜브 대신 예시 영상
+    youtube: {
+      status: async function () { return delay({ live: null, next: null }); },
+      all: async function () {
+        var pics = ['slide-05', 'gallery-10', 'slide-10', 'gallery-08', 'slide-04', 'slide-06'], sun = U.toDate(thisSunday()).getTime();
+        return delay({ channel: { title: '인투처치', url: '' }, live: null, next: null, videos: pics.map(function (p, i) {
+          var u = 'assets/photos/' + p + '.jpg', at = new Date(sun - (i + 1) * 7 * 86400000);
+          return { id: 'demo' + i, demo: true, title: '[예시] ' + U.weekLabel(at) + ' 예배', state: 'none', at: at.toISOString(), sec: 3600 + i * 241, embed: true, thumb: u, cover: u };
+        }) });
       }
     },
 

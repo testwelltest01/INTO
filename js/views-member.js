@@ -144,7 +144,7 @@
         (App.inTeam('worship') ? '<a class="admin-entry team" href="#/scores">' + icon('music') + '<div><b>찬양팀 악보</b><span>콘티별 악보를 페이지별로 크게 보기</span></div>' + icon('chevron-right') + '</a>' : '') +
         (App.isAdmin() ? '<a class="admin-entry" href="#/admin">' + icon('settings') + '<div><b>관리자 페이지</b><span>질문·소식·회원·문의 관리 (PC 화면 권장)</span></div>' + icon('chevron-right') + '</a>' : '') +
 
-        '<div data-push></div>' +
+        '<div data-push></div>' + (p.status === 'active' ? '<div data-remind></div>' : '') +
 
         '<h2 class="sub-title">내 나눔 <span class="muted">' + answers.length + '</span></h2>' +
         (answers.length ? '<div class="list-card">' + answers.slice(0, 10).map(function (a) {
@@ -164,7 +164,7 @@
         '</div>' +
       '</section>';
 
-    Push.mount(ctx.el.querySelector('[data-push]'));
+    Push.mount(ctx.el.querySelector('[data-push]')); Prayer.mountRemind(ctx.el.querySelector('[data-remind]'));
     ctx.el.querySelector('[data-edit]').onclick = function () {
       U.modal({
         title: '내 정보 수정',
@@ -196,7 +196,7 @@
       });
     };
     ctx.el.querySelector('[data-withdraw]').onclick = async function () {
-      if (!(await U.confirm('정말 탈퇴할까요?\n작성한 나눔·질문은 "탈퇴한 회원"으로 남거나 관리자가 정리합니다.', '탈퇴하기', true))) return;
+      if (!(await U.confirm('정말 탈퇴할까요?\n작성한 나눔·질문은 "탈퇴한 회원"으로 남거나 관리자가 정리하고, 내 기도제목은 지워집니다.', '탈퇴하기', true))) return;
       try { await App.api.profiles.withdraw(); if (window.Scores) Scores.clearCache(); App.session = null; U.toast('탈퇴 처리됐어요. 함께해 주셔서 감사했어요.'); App.go('/'); }
       catch (err) { U.toast(U.errMsg(err), 'error'); }
     };
@@ -214,21 +214,24 @@
     var list = await App.api.questions.list();
     if (!ctx.alive()) return;
     if (!list.length) {
-      ctx.el.innerHTML = App.pageHead('나눔', '') + qTabs('week') + '<section class="container"><div class="empty">아직 공개된 나눔지가 없어요.<br><span class="muted small">매주 목사님이 나눔지를 올려 주실 거예요.</span></div></section>';
+      ctx.el.innerHTML = App.pageHead('나눔', '') + qTabs('week') + '<section class="container narrow"><div class="empty">아직 공개된 나눔지가 없어요.<br><span class="muted small">매주 목사님이 나눔지를 올려 주실 거예요.</span></div>' +
+        (App.isMember() ? '<div data-prayer></div>' : App.isLoggedIn() ? App.pendingNotice() : App.needLogin('기도제목은 로그인한 성도만 보고 남길 수 있어요.')) + '</section>';
+      var pb = ctx.el.querySelector('[data-prayer]'); if (pb) await Prayer.mount(pb, { week: U.sundayOf(new Date()), prev: true });
       return;
     }
-    await renderWeek(ctx, list[0], list);
+    var sun = U.sundayOf(new Date());
+    await renderWeek(ctx, list[0], list, { week: list[0].week_of > sun ? list[0].week_of : sun, prev: true });
   }, { title: '이번 주 나눔' });
 
   App.route('/q/week/:id', async function (ctx) {
     var r = await Promise.all([App.api.questions.get(ctx.params.id), App.api.questions.list()]);
     if (!ctx.alive()) return;
-    await renderWeek(ctx, r[0], r[1]);
+    await renderWeek(ctx, r[0], r[1], { week: r[0].week_of });
   }, { title: '이번 주 나눔' });
 
   function sec(title, html, cls) { return '<section class="sheet-sec' + (cls ? ' ' + cls : '') + '"><h3>' + title + '</h3>' + html + '</section>'; }
 
-  async function renderWeek(ctx, q, all) {
+  async function renderWeek(ctx, q, all, pray) {
     var answers = await App.api.answers.listByQuestion(q.id);
     if (!ctx.alive()) return;
     var isCurrent = all[0] && all[0].id === q.id;
@@ -263,6 +266,10 @@
         '</div>' +
         (answers.length ? '<div class="answers" id="answers">' + answers.map(answerCard).join('') + '</div>' : '<div class="empty sm">첫 나눔을 남겨 주세요 🙂</div>');
     }
+
+    // 성도에게는 나눔 | 기도제목 두 칸으로
+    if (answers) answerArea = '<div class="share-tabs" role="tablist"><button type="button" role="tab" data-share="ans">나눔 <small>' + (answers.length || '') + '</small></button><button type="button" role="tab" data-share="prayer">기도제목 <small></small></button></div>' +
+      '<div data-pane="ans">' + answerArea + '</div><div data-pane="prayer" hidden></div>';
 
     var meta = [esc(U.weekLabel(q.week_of)), q.preacher ? esc(q.preacher) : ''].filter(Boolean).join(' · ');
     ctx.el.innerHTML = App.pageHead('나눔', '') + qTabs('week') +
@@ -299,10 +306,22 @@
       var data = { title: '인투처치 나눔지 · ' + q.title, text: U.weekLabel(q.week_of) + ' 나눔지', url: url };
       if (navigator.share) navigator.share(data).catch(function () { }); else Install.copy(url, '나눔지 링크를 복사했어요.');
     };
+    function share(k) {
+      U.$$('[data-share]', ctx.el).forEach(function (b) { b.classList.toggle('on', b.dataset.share === k); b.setAttribute('aria-selected', String(b.dataset.share === k)); });
+      U.$$('[data-pane]', ctx.el).forEach(function (x) { x.hidden = x.dataset.pane !== k; });
+    }
+    if (answers) {
+      U.$$('[data-share]', ctx.el).forEach(function (b) { b.onclick = function () { share(b.dataset.share); }; });
+      share(ctx.query.tab === 'prayer' ? 'prayer' : 'ans');
+      pray.onCount = function (n) { var c = ctx.el.querySelector('[data-share="prayer"] small'); if (c) c.textContent = n || ''; };
+      var ready = Prayer.mount(ctx.el.querySelector('[data-pane="prayer"]'), pray);
+      if (ctx.query.tab === 'prayer') ready.then(function () { if (ctx.alive()) ctx.el.querySelector('.share-tabs').scrollIntoView({ block: 'start' }); });
+    }
     var f = ctx.el.querySelector('#ans-form');
     U.$$('[data-answer-q]', ctx.el).forEach(function (b) {
       b.onclick = function () {
         if (!f) return;
+        share('ans');
         if (f.question_no) f.question_no.value = b.dataset.answerQ;
         f.scrollIntoView({ behavior: 'smooth', block: 'center' });
         setTimeout(function () { f.body.focus(); }, 350);
