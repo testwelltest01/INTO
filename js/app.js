@@ -447,7 +447,9 @@
 
     window.addEventListener('hashchange', App.render);
     window.addEventListener('scroll', function () {
-      var t = $('#topbar'); if (t) t.classList.toggle('scrolled', window.scrollY > 8);
+      // 아이폰 앱(iOS 26 이상)에서는 맨 윗줄과 색이 어긋나지 않게 헤더를 밝은 색 그대로 두고 그림자만 줌
+      var t = $('#topbar'), h = document.documentElement.classList;
+      if (t) t.classList.toggle(h.contains('standalone') && h.contains('ios26') ? 'raised' : 'scrolled', window.scrollY > 8);
     }, { passive: true });
 
     // 서비스워커: https 배포 환경에서 등록 (로컬 개발 중에는 ?sw=1 일 때만 → 캐시 때문에 수정이 안 보이는 일 방지)

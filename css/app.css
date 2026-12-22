@@ -110,6 +110,7 @@ code { background: rgba(66, 59, 54, .08); padding: 1px 6px; border-radius: 4px; 
 .brand-logo { height: 32px; width: auto; }
 .logo-light { display: none; }
 .topbar.scrolled { background: var(--ink); color: var(--paper); box-shadow: 0 2px 12px rgba(0, 0, 0, .15); }
+.topbar.raised { box-shadow: 0 1px 0 var(--line-2), 0 4px 14px rgba(66, 59, 54, .08); }
 .topbar.scrolled .logo-dark { display: none; }
 .topbar.scrolled .logo-light { display: block; }
 .topnav { display: none; margin-left: auto; align-items: center; gap: 2px; }
@@ -466,7 +467,7 @@ body.admin-nav-open .admin-dim { opacity: 1; pointer-events: auto; }
 .admin-link .badge { margin-left: auto; font-style: normal; background: #C9874B; color: #fff; font-size: .72rem; min-width: 20px; height: 20px; border-radius: 99px; display: grid; place-items: center; padding: 0 6px; font-weight: 600; }
 .admin-side-foot { padding: 10px; border-top: 1px solid rgba(243, 241, 236, .12); }
 .admin-main { min-width: 0; }
-.admin-top { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 8px; height: 60px; padding: 0 16px 0 8px; background: rgba(234, 231, 225, .94); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+.admin-top { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 8px; height: calc(60px + var(--safe-t)); padding: var(--safe-t) 16px 0 8px; background: rgba(234, 231, 225, .94); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
 .admin-top h1 { font-size: 1.15rem; font-weight: 700; }
 .admin-top-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
 .admin-who { font-size: .85rem; color: var(--ink-2); display: none; }
@@ -705,7 +706,7 @@ button.live-row { cursor: pointer; }
   .admin-side { transform: none; }
   .admin-main { margin-left: 248px; }
   .admin-menu-btn { display: none; }
-  .admin-top { padding: 0 28px; height: 64px; }
+  .admin-top { padding: var(--safe-t) 28px 0; height: calc(64px + var(--safe-t)); }
   .admin-view { padding: 24px 28px 60px; }
   .stat-grid { grid-template-columns: repeat(5, 1fr); }
   .dash-grid { grid-template-columns: 1fr 1fr; }
@@ -780,7 +781,14 @@ button.live-row { cursor: pointer; }
 .drawer-install { font-weight: 600; }
 /* 앱(홈 화면)으로 실행 중일 때 */
 html.standalone .install-pill, html.standalone .install-card { display: none !important; }
-html.standalone.ios body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top, 0px); background: var(--ink); z-index: 999; }
+/* 아이폰 앱의 맨 윗줄(시계·배터리 자리)
+   - iOS 26 부터는 화면 맨 위에 '고정된 불투명한 요소'가 없으면 아이폰이 그 자리와 헤더를 흐리게 덮음. ::before 는 인식되지 않아서 진짜 요소로 둠
+   - iOS 26 이상: 시계가 검은 글씨라서 헤더와 같은 밝은 색 / 그 전: 흰 글씨라서 어두운 색 */
+#status-strip { display: none; }
+html.standalone.ios #status-strip { display: block; position: fixed; top: 0; left: 0; right: 0; height: var(--safe-t); background: var(--ink); z-index: 999; }
+html.standalone.ios26 #status-strip { background: var(--bg); }
+html.standalone.ios26 .is-admin #status-strip { background: #EAE7E1; }
+html.standalone.ios26 .admin-top { background: #EAE7E1; backdrop-filter: none; -webkit-backdrop-filter: none; }
 html.standalone { overscroll-behavior-y: none; }
 html.standalone body { -webkit-user-select: none; user-select: none; }
 html.standalone input, html.standalone textarea, html.standalone .article-body, html.standalone .a-body, html.standalone .rb-body { -webkit-user-select: text; user-select: text; }
