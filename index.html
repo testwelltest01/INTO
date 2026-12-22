@@ -8,14 +8,16 @@
   <meta name="theme-color" content="#423B36">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <!-- default: 시계 줄 아래부터 화면이 시작됨. black-translucent 로 두면 iOS 26 이상이 화면 맨 위를 흐리게 덮고, 끌 방법이 없음 -->
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <script>if (navigator.standalone) document.querySelector('meta[name="theme-color"]').content = '#DBD7CE'; // 아이폰 앱의 시계 줄을 헤더와 같은 색으로</script>
   <meta name="apple-mobile-web-app-title" content="인투처치">
   <meta name="application-name" content="인투처치">
   <meta name="format-detection" content="telephone=no">
   <meta property="og:title" content="INTO CHURCH · 인투처치">
   <meta property="og:description" content="더 깊이, 더 가까이, 더 낮게">
   <meta property="og:image" content="assets/photos/home-hero.jpg">
-  <link rel="manifest" href="manifest.webmanifest?v=26">
+  <link rel="manifest" href="manifest.webmanifest?v=27">
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png">
   <link rel="icon" type="image/png" sizes="64x64" href="assets/icons/favicon-64.png">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png">
@@ -34,7 +36,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/app.css?v=26">
+  <link rel="stylesheet" href="css/app.css?v=27">
 </head>
 <body>
   <div id="status-strip" aria-hidden="true"></div><!-- 아이폰 앱에서 시계가 있는 맨 윗줄의 배경 (css/app.css) -->
@@ -45,24 +47,24 @@
   </div>
   <noscript>이 앱은 JavaScript가 필요해요.</noscript>
 
-  <script src="config.js?v=26"></script>
-  <script src="js/util.js?v=26"></script>
-  <script src="js/seed.js?v=26"></script>
-  <script src="js/api-demo.js?v=26"></script>
-  <script src="js/api-supabase.js?v=26"></script>
-  <script src="js/app.js?v=26"></script>
-  <script src="js/views-public.js?v=26"></script>
-  <script src="js/views-member.js?v=26"></script>
-  <script src="js/views-admin.js?v=26"></script>
-  <script src="js/install.js?v=26"></script>
-  <script src="js/popup.js?v=26"></script>
-  <script src="js/push.js?v=26"></script>
-  <script src="js/prayer.js?v=26"></script>
-  <script src="js/tree.js?v=26"></script>
-  <script src="js/videos.js?v=26"></script>
-  <script src="js/game.js?v=26"></script>
-  <script src="js/scores.js?v=26"></script>
-  <script src="js/mix.js?v=26"></script>
+  <script src="config.js?v=27"></script>
+  <script src="js/util.js?v=27"></script>
+  <script src="js/seed.js?v=27"></script>
+  <script src="js/api-demo.js?v=27"></script>
+  <script src="js/api-supabase.js?v=27"></script>
+  <script src="js/app.js?v=27"></script>
+  <script src="js/views-public.js?v=27"></script>
+  <script src="js/views-member.js?v=27"></script>
+  <script src="js/views-admin.js?v=27"></script>
+  <script src="js/install.js?v=27"></script>
+  <script src="js/popup.js?v=27"></script>
+  <script src="js/push.js?v=27"></script>
+  <script src="js/prayer.js?v=27"></script>
+  <script src="js/tree.js?v=27"></script>
+  <script src="js/videos.js?v=27"></script>
+  <script src="js/game.js?v=27"></script>
+  <script src="js/scores.js?v=27"></script>
+  <script src="js/mix.js?v=27"></script>
   <script>App.start();</script>
 </body>
 </html>
