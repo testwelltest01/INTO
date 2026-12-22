@@ -94,8 +94,7 @@
   App.brandHTML = function () {
     return '<a href="#/" class="brand" aria-label="INTO CHURCH 홈">' +
       '<img class="brand-logo logo-dark" src="assets/logo-dark.png" alt="">' +
-      '<img class="brand-logo logo-light" src="assets/logo-light.png" alt="">' +
-      '<span class="brand-name">INTO CHURCH</span></a>';
+      '<img class="brand-logo logo-light" src="assets/logo-light.png" alt=""></a>';
   };
 
   App.mountShell = function (type) {
@@ -274,7 +273,16 @@
           '<p>' + esc(c.name) + ' ' + esc(c.nameEn) + '<span class="dot">·</span>' + esc(c.affiliation) + '<span class="dot">·</span>고유번호 ' + esc(c.regNo) + '</p>' +
         '</div>' +
       '</div>';
+    f.querySelector('.footer-logo').onpointerup = secretTap;
   };
+  // 숨은 게임: 맨 아래 INTO CHURCH 그림을 연속으로(1초 안에 다음 것) 6번 누르면 열림
+  //  - 휴대폰은 빠르게 두드리면 click 을 하나로 합쳐 버리므로, 손가락을 뗀 횟수(pointerup)를 셈
+  var taps = 0, tapAt = 0;
+  function secretTap(e) {
+    if (e.button) return;
+    taps = Date.now() - tapAt < 1000 ? taps + 1 : 1; tapAt = Date.now();
+    if (taps >= 6) { taps = 0; setTimeout(function () { App.go('/game'); }, 80); } // 마지막 누름이 새 화면의 버튼에 닿지 않게 잠깐 뒤에
+  }
 
   App.bindLogout = function (root) {
     root.addEventListener('click', async function (e) {

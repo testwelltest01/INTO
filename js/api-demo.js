@@ -232,6 +232,18 @@ window.createDemoApi = function (DEFAULTS) {
       }
     },
 
+    game: {
+      ranks: async function () {
+        var p = me(), d = load(), s = d.game_scores = d.game_scores || { 'u-2': 412, 'u-admin': 187 };
+        if (!p || p.status !== 'active') return [];
+        var rows = Object.keys(s).map(function (id) { var x = find('profiles', id); return x && x.status === 'active' ? { name: x.name, best: s[id], mine: id === p.id, user_id: isAdmin() ? id : null } : null; }).filter(Boolean).sort(byDesc('best'));
+        rows.forEach(function (r, i) { r.rank = i && rows[i - 1].best === r.best ? rows[i - 1].rank : i + 1; });
+        return delay(rows);
+      },
+      submit: async function (score) { var p = needMember(), d = load(), s = d.game_scores = d.game_scores || {}; s[p.id] = Math.max(s[p.id] || 0, score); persist(); return s[p.id]; },
+      remove: async function (id) { needAdmin(); delete (load().game_scores || {})[id]; persist(); }
+    },
+
     prayers: {
       list: async function (week) {
         var p = needMember();
