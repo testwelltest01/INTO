@@ -183,7 +183,7 @@
       el.innerHTML = d.attachment_url
         ? '<a class="sheet-file small" href="' + esc(d.attachment_url) + '" target="_blank" rel="noopener">' + icon('download') + '<span><b>' + esc(d.attachment_name || '첨부 파일') + '</b><small>열어 보기</small></span></a><div class="img-btns"><button type="button" class="btn btn-sm btn-ghost" data-file-up>변경</button><button type="button" class="btn btn-sm btn-ghost danger-text" data-file-rm>빼기</button></div>'
         : '<div class="img-btns"><button type="button" class="btn btn-sm btn-ghost" data-file-up>' + icon('plus') + '파일 첨부</button></div>';
-      el.querySelector('[data-file-up]').onclick = async function () { var b = this; U.busy(b, true); var r = await App.pickFile({ folder: 'sheets' }); U.busy(b, false); if (r) { d.attachment_url = r.url; d.attachment_name = r.name; fileField(); } };
+      el.querySelector('[data-file-up]').onclick = async function () { var r = await App.pickFile({ folder: 'sheets', btn: this }); if (r) { d.attachment_url = r.url; d.attachment_name = r.name; fileField(); } };
       var rm = el.querySelector('[data-file-rm]'); if (rm) rm.onclick = function () { d.attachment_url = ''; d.attachment_name = ''; fileField(); };
     }
     function bind() {
@@ -280,9 +280,8 @@
     var gal = el.querySelector('[data-gal]');
     if (gal) gal.onclick = guard(async function () { var r = await pickFromGallery(url ? [url] : [], true); if (r) onChange(r[0]); });
     el.querySelector('[data-up]').onclick = async function () {
-      var b = this; U.busy(b, true);
-      var r = await App.pickAndUpload({ folder: folder || 'misc' });
-      U.busy(b, false); if (r) onChange(r.url);
+      var r = await App.pickAndUpload({ folder: folder || 'misc', btn: this });
+      if (r) onChange(r.url);
     };
     el.querySelector('[data-url]').onclick = function () {
       U.modal({
