@@ -122,6 +122,7 @@ window.createSupabaseApi = function (DEFAULTS, cfg) {
         if (!state.user) return;
         ok(await sb.from('prayers').delete().eq('user_id', state.user.id)); // 기도제목은 남기지 않음
         ok(await sb.from('prayer_reminders').delete().eq('user_id', state.user.id));
+        ok(await sb.from('game_scores').delete().eq('user_id', state.user.id));
         ok(await sb.from('profiles').update({ status: 'withdrawn', name: '탈퇴한 회원', phone: null }).eq('id', state.user.id));
         await api.auth.signOut();
       },
@@ -177,6 +178,13 @@ window.createSupabaseApi = function (DEFAULTS, cfg) {
       unsubscribe: async function (endpoint) { ok(await sb.rpc('push_unsubscribe', { p_endpoint: endpoint })); },
       deviceCount: async function () { return ok(await sb.rpc('push_device_count')) || 0; },
       send: async function (id) { return callPush({ action: 'send', id: id }); }
+    },
+
+    // 공룡 점프 순위: 점수는 DB 함수로만 올라가고, 개인 최고점보다 낮으면 무시됨
+    game: {
+      ranks: async function () { return ok(await sb.rpc('game_ranks')) || []; },
+      submit: async function (score) { needMember(); return ok(await sb.rpc('game_submit', { p_score: score })); },
+      remove: async function (userId) { ok(await sb.from('game_scores').delete().eq('user_id', userId)); }
     },
 
     // 기도제목: 승인된 성도끼리 보고, 서로 추가·수정. 적고 고친 사람 이름은 DB 가 채움
