@@ -464,7 +464,7 @@
     var list = await App.api.photos.list();
     if (!ctx.alive()) return;
     var tags = []; list.forEach(function (p) { if (p.tag && tags.indexOf(p.tag) < 0) tags.push(p.tag); });
-    ctx.el.innerHTML = toolbar('<p class="muted">사진을 끌어서 순서를 바꿀 수 있어요. 휴대폰은 사진 왼쪽 위 손잡이를 잡고 끌어 주세요. 앞의 8장은 홈에도 나와요.<br>사진은 업로드 전에 자동으로 줄여서(최대 1600px) 저장돼요. 여러 장을 한 번에 고를 수 있어요.</p>',
+    ctx.el.innerHTML = toolbar('<p class="muted">사진을 끌어서 순서를 바꿀 수 있어요. 휴대폰은 사진 왼쪽 위 손잡이를 잡고 끌어 주세요.<br>사진은 업로드 전에 자동으로 줄여서(최대 1600px) 저장돼요. 여러 장을 한 번에 고를 수 있어요.</p>',
       '<button class="btn btn-primary" data-up>' + icon('plus') + '사진 올리기</button>') +
       '<datalist id="taglist">' + tags.map(function (t) { return '<option value="' + esc(t) + '">'; }).join('') + '</datalist>' +
       panel('사진 ' + list.length + '장', list.length ? '<div class="admin-photos">' + list.map(function (p) {
