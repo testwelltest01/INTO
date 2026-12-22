@@ -26,14 +26,13 @@
     var link = 'https://www.youtube.com/watch?v=' + encodeURIComponent(v.id);
     if (v.demo) { U.toast('데모 모드의 예시 영상이에요.'); return; }
     if (!v.embed) { window.open(link, '_blank', 'noopener'); return; } // 유튜브에서만 볼 수 있게 해 둔 영상
-    var onHash;
     U.modal({
-      title: v.state === 'live' ? '실시간 예배' : v.state === 'upcoming' ? '예정된 실시간 예배' : '영상', wide: true,
+      title: v.state === 'live' ? '실시간 예배' : v.state === 'upcoming' ? '예정된 실시간 예배' : '영상', wide: true, leave: true,
       html: '<div class="vd-frame"><iframe src="https://www.youtube-nocookie.com/embed/' + encodeURIComponent(v.id) + '?playsinline=1&rel=0&autoplay=1" title="' + esc(v.title) + '" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>' +
         '<h4 class="vd-now">' + esc(v.title) + '</h4><div class="vd-now-row"><span class="muted small">' + esc(v.state === 'none' ? U.fmtDate(v.at) : when(v.at) + ' 시작') + '</span>' +
         '<a class="btn btn-sm btn-ghost" href="' + esc(link) + '" target="_blank" rel="noopener">' + icon('external') + '유튜브에서 열기</a></div>',
-      onMount: function (root, close) { root.classList.add('modal-video'); onHash = function () { close(null); }; window.addEventListener('hashchange', onHash); }
-    }).then(function () { window.removeEventListener('hashchange', onHash); });
+      onMount: function (root) { root.classList.add('modal-video'); }
+    });
   };
 
   /* ---------- 실시간 예배 현황 ---------- */

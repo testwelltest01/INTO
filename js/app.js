@@ -321,7 +321,9 @@
     return '<div class="card notice-card">' + icon('clock') + '<div><b>가입 승인 대기 중</b><p class="muted small">관리자가 승인하면 나눔과 질문 게시판을 이용할 수 있어요.</p></div></div>';
   };
 
-  // 이미지 선택 → 리사이즈 → 업로드 → URL
+  // 파일 고르기 공통: opts.btn 은 올리는 동안 로딩으로 바뀌는 버튼
+  //  - 로딩은 파일을 실제로 고른 뒤에만 켬. 선택창에서 취소하면 알려 주지 않는 브라우저가 있어, 먼저 켜 두면 끝나지 않음
+
   // 나눔지 원본 파일(PDF·이미지) 첨부 → { url, name }
   App.pickFile = function (opts) {
     opts = opts || {};
@@ -330,17 +332,20 @@
       inp.type = 'file'; inp.accept = opts.accept || '.pdf,application/pdf,image/*';
       inp.onchange = async function () {
         var f = inp.files && inp.files[0]; if (!f) return resolve(null);
+        U.busy(opts.btn, true);
         try {
           var url;
           if (/^image\//.test(f.type)) url = await App.api.storage.upload(await U.resizeImage(f, 2000, 0.85), opts.folder);
           else url = await App.api.storage.uploadFile(f, opts.folder);
           resolve({ url: url, name: f.name });
         } catch (e) { U.toast(U.errMsg(e), 'error'); resolve(null); }
+        U.busy(opts.btn, false);
       };
       inp.click();
     });
   };
 
+  // 이미지 선택 → 리사이즈 → 업로드 → URL
   App.pickAndUpload = function (opts) {
     opts = opts || {};
     return new Promise(function (resolve) {
@@ -349,6 +354,7 @@
       inp.onchange = async function () {
         var files = Array.prototype.slice.call(inp.files || []);
         if (!files.length) return resolve(null);
+        U.busy(opts.btn, true);
         var out = [];
         for (var i = 0; i < files.length; i++) {
           try {
@@ -360,9 +366,10 @@
               var tb = await U.resizeImage(files[i], 520, 0.74);
               thumb = await App.api.storage.upload(tb, opts.folder);
             }
-            out.push({ url: url, thumb_url: thumb, name: files[i].name });
+            out.push({ url: url, thumb_url: thumb, name: files[i].name, taken_on: await U.photoDate(files[i]) });
           } catch (e) { U.toast(U.errMsg(e), 'error'); }
         }
+        U.busy(opts.btn, false);
         resolve(opts.multiple ? out : out[0] || null);
       };
       inp.click();

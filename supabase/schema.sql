@@ -272,6 +272,7 @@ create table if not exists public.photos (
   thumb_url   text,
   caption     text,
   tag         text,
+  taken_on    date,                            -- 찍은 날짜 (올릴 때 사진 정보에서 읽음)
   sort        integer not null default 0,
   uploader    uuid references public.profiles (id) on delete set null,
   created_at  timestamptz not null default now()
