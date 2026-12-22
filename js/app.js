@@ -124,8 +124,8 @@
         '<main id="view" class="view"></main>' +
         '<footer id="footer" class="footer"></footer>' +
         '<nav class="tabbar" id="tabbar" aria-label="하단 메뉴">' +
-          App.tab('/', 'home', '홈') + App.tab('/q', 'question', '나눔') +
-          '<a href="#/tree" data-nav="/tree" class="tab tab-tree"><i>' + icon('tree') + '</i><span>나무</span></a>' +
+          App.tab('/', 'home', '홈') + App.tab('/q', 'trio', '나눔') +
+          '<a href="#/tree" data-nav="/tree" class="tab tab-tree" aria-label="나무"><i>' + icon('tree') + '</i></a>' +
           App.tab('/news', 'browse', '둘러보기') + App.tab('/me', 'user', 'MY') +
         '</nav>' +
         '<div class="drawer" id="drawer" aria-hidden="true"></div>' +
@@ -183,7 +183,7 @@
   };
 
   App.tab = function (path, ic, label) {
-    return '<a href="#' + path + '" data-nav="' + path + '" class="tab">' + icon(ic) + '<span>' + label + '</span></a>';
+    return '<a href="#' + path + '" data-nav="' + path + '" class="tab" aria-label="' + label + '">' + icon(ic) + '</a>';
   };
 
   App.demoBanner = function () {

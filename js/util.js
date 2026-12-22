@@ -379,6 +379,7 @@
     image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>',
     play: '<rect x="3" y="5" width="18" height="14" rx="3.5"/><path d="m10.3 9 5 3-5 3z"/>',
     user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
+    trio: '<circle cx="12" cy="7.4" r="3.1"/><path d="M6.8 20c.5-4.2 2.6-6.2 5.2-6.2s4.7 2 5.2 6.2"/><circle cx="4.3" cy="10" r="2.1"/><circle cx="19.7" cy="10" r="2.1"/><path d="M1.2 18.2c.2-2 1.3-3.3 3.2-3.3M22.8 18.2c-.2-2-1.3-3.3-3.2-3.3"/>',
     users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5.5 6.5-5.5s5.5 2 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c1.8.8 3 2.6 3.5 5.2"/>',
     grip: '<path stroke-width="3" stroke-linecap="round" d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"/>',
     'to-top': '<path d="M5 4h14M12 20V9M7 13.5l5-5 5 5"/>',

@@ -29,7 +29,7 @@
       ['clock', '승인 대기', s.pending, '#/admin/members?status=pending'],
       ['phone', '새 예배 문의', s.inquiriesNew, '#/admin/inquiries'],
       ['mail', '답변 대기 질문', s.qnaWaiting, '#/admin/qna'],
-      ['question', '이번 주 나눔', s.currentAnswers, s.currentQuestion ? '#/admin/questions/' + s.currentQuestion.id : '#/admin/questions']
+      ['trio', '이번 주 나눔', s.currentAnswers, s.currentQuestion ? '#/admin/questions/' + s.currentQuestion.id : '#/admin/questions']
     ];
     ctx.el.innerHTML =
       '<div class="stat-grid">' + cards.map(function (c) {
