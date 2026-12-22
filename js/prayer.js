@@ -11,6 +11,30 @@
 
   function shift(week, days) { var d = U.toDate(week); d.setDate(d.getDate() + days); return U.ymd(d); }
 
+  /* ---------- 기도했어요 · 응답받았어요 (이번 주 나눔과 기도나무에서 함께 씀) ---------- */
+  Prayer.marksHTML = function (p) {
+    if (!p.names) return '';
+    var n = p.names.length;
+    return '<div class="pr-marks"><div class="pm-btns"><button type="button" class="pm-pray' + (p.me ? ' on' : '') + '" data-mpray="' + esc(p.id) + '" aria-pressed="' + !!p.me + '">' + icon('check') + '기도했어요' + (n ? ' <b>' + n + '</b>' : '') + '</button>' +
+      (p.answered_at ? (p.can_undo ? '<button type="button" class="pm-answer on" data-manswer="' + esc(p.id) + '" aria-pressed="true">응답받았어요</button>' : '<span class="pm-answer on">응답받았어요</span>') : '<button type="button" class="pm-answer" data-manswer="' + esc(p.id) + '" aria-pressed="false">응답받았어요</button>') + '</div>' +
+      (n || p.answered_at ? '<p class="muted small">' + [n ? esc(p.names.slice(0, 5).join(', ')) + (n > 5 ? ' 외 ' + (n - 5) + '명이' : '님이') + ' 기도했어요' : '', p.answered_at ? U.fmtDate(p.answered_at) + ' 응답' + (p.answered_name && p.answered_name !== p.person_name ? ' (' + esc(p.answered_name) + '님이 표시)' : '') : ''].filter(Boolean).join(' · ') + '</p>' : '') + '</div>';
+  };
+  // 누르면 바로 바꾸고, 저장이 안 되면 되돌림. find(id) → 기도제목, onChange(기도제목)
+  Prayer.bindMarks = function (root, find, onChange) {
+    root.onclick = async function (e) {
+      var b = e.target.closest('[data-mpray], [data-manswer]'); if (!b || !root.contains(b)) return;
+      var pray = b.hasAttribute('data-mpray'), p = find(pray ? b.dataset.mpray : b.dataset.manswer), my = (App.profile() || {}).name || '나'; if (!p || p.saving) return;
+      if (!pray && !(await U.confirm(p.answered_at ? '응답 표시를 지울까요?' : p.mine ? '이 기도가 응답됐나요? 나무에 열매가 맺혀요.' : p.person_name + '님의 기도가 응답됐나요? 내 이름과 함께 표시돼요.', p.answered_at ? '지우기' : '응답됐어요', !!p.answered_at))) return;
+      var old = { names: p.names, me: p.me, answered_at: p.answered_at, answered_name: p.answered_name, can_undo: p.can_undo }, on = pray ? !p.me : !p.answered_at;
+      if (pray) { p.me = on; var i = p.names.lastIndexOf(my); p.names = on ? p.names.concat(my) : p.names.filter(function (_, k) { return k !== i; }); }
+      else { p.answered_at = on ? new Date().toISOString() : null; p.answered_name = on ? my : null; p.can_undo = on; }
+      p.saving = true; onChange(p);
+      try { await App.api.prayers[pray ? 'pray' : 'answer'](p.id, on); if (!pray && on) U.toast('응답을 함께 기뻐해요. 나무에 열매가 맺혔어요.'); }
+      catch (err) { Object.assign(p, old); onChange(p); U.toast(U.errMsg(err), 'error'); }
+      p.saving = false;
+    };
+  };
+
   /* ---------- 목록 ---------- */
   function meta(p) {
     return [U.fmtRel(p.created_at),
@@ -30,7 +54,7 @@
         '<span class="a-tools"><button type="button" data-padd="' + esc(g.mine ? '' : g.name) + '">' + icon('plus') + '추가</button></span></div>' +
         g.items.map(function (p) {
           return '<div class="pr-item"><div class="a-body">' + text(p.body) + '</div><div class="a-foot"><span class="muted small">' + esc(meta(p)) + '</span>' +
-            '<span class="a-tools"><button type="button" data-pedit="' + p.id + '">수정</button>' + (p.can_delete ? '<button type="button" data-pdel="' + p.id + '">삭제</button>' : '') + '</span></div></div>';
+            '<span class="a-tools"><button type="button" data-pedit="' + p.id + '">수정</button>' + (p.can_delete ? '<button type="button" data-pdel="' + p.id + '">삭제</button>' : '') + '</span></div><div data-marks="' + p.id + '">' + Prayer.marksHTML(p) + '</div></div>';
         }).join('') + '</div>';
     }).join('');
   }
@@ -116,6 +140,10 @@
         box.innerHTML = '<div class="empty sm"><p>' + esc(U.errMsg(e)) + '</p><button type="button" class="btn btn-sm btn-ghost" data-again>다시 시도</button></div>';
         box.querySelector('[data-again]').onclick = load; return;
       }
+      try { // 기도·응답 표시를 못 불러와도 기도제목은 보이게
+        var marks = {}; (await App.api.prayers.marks(opt.prev ? [opt.week, shift(opt.week, -7)] : [opt.week])).forEach(function (m) { marks[m.id] = m; });
+        now.concat(old).forEach(function (p) { Object.assign(p, { names: [], me: false, answered_at: null }, marks[p.id]); });
+      } catch (e) { console.warn(e); }
       if (opt.onCount) opt.onCount(now.length);
       box.innerHTML = '<div class="answers-head"><h3>' + esc(U.weekLabel(opt.week)) + ' 기도제목 <span class="muted">' + now.length + '</span></h3></div>' +
         (now.length ? '<div class="answers">' + listHTML(now) + '</div>' : '<div class="empty sm">아직 기도제목이 없어요. 첫 기도제목을 나눠 주세요.</div>') +
@@ -124,6 +152,7 @@
       all.forEach(function (p) { if (!p.mine) names[p.person_name] = 1; });
       f.querySelector('datalist').innerHTML = Object.keys(names).map(function (n) { return '<option value="' + esc(n) + '">'; }).join('');
       var find = function (id) { return all.filter(function (p) { return String(p.id) === id; })[0]; };
+      Prayer.bindMarks(box, find, function (p) { var m = box.querySelector('[data-marks="' + CSS.escape(String(p.id)) + '"]'); if (m) m.innerHTML = Prayer.marksHTML(p); });
       U.$$('[data-padd]', box).forEach(function (b) {
         b.onclick = function () { who(!!b.dataset.padd, b.dataset.padd); f.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(function () { f.body.focus(); }, 350); };
       });

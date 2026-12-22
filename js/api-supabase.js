@@ -123,6 +123,8 @@ window.createSupabaseApi = function (DEFAULTS, cfg) {
         ok(await sb.from('prayers').delete().eq('user_id', state.user.id)); // 기도제목은 남기지 않음
         ok(await sb.from('prayer_reminders').delete().eq('user_id', state.user.id));
         ok(await sb.from('game_scores').delete().eq('user_id', state.user.id));
+        ok(await sb.from('prayer_checks').delete().eq('user_id', state.user.id));
+        ok(await sb.from('bible_reads').delete().eq('user_id', state.user.id));
         ok(await sb.from('profiles').update({ status: 'withdrawn', name: '탈퇴한 회원', phone: null }).eq('id', state.user.id));
         await api.auth.signOut();
       },
@@ -180,6 +182,12 @@ window.createSupabaseApi = function (DEFAULTS, cfg) {
       send: async function (id) { return callPush({ action: 'send', id: id }); }
     },
 
+    // 성경책장: 읽은 장은 DB 함수로 더하고 뺌
+    bible: {
+      shelf: async function () { needMember(); return ok(await sb.rpc('bible_shelf')); },
+      mark: async function (book, add, remove) { needMember(); return ok(await sb.rpc('bible_mark', { p_book: book, p_add: add, p_remove: remove })); }
+    },
+
     // 공룡 점프 순위: 점수는 DB 함수로만 올라가고, 개인 최고점보다 낮으면 무시됨
     game: {
       ranks: async function () { return ok(await sb.rpc('game_ranks')) || []; },
@@ -206,6 +214,23 @@ window.createSupabaseApi = function (DEFAULTS, cfg) {
         return r[0];
       },
       remove: async function (id) { if (!ok(await sb.from('prayers').delete().eq('id', id).select('id')).length) throw new Error('지울 수 없는 기도제목이에요.'); },
+      // 기도했어요·응답 표시. weeks 가 없으면 지금까지 전부
+      marks: async function (weeks) { needMember(); return ok(await sb.rpc('prayer_marks', { p_weeks: weeks || null })) || []; },
+      // 기도나무: 최근 기도제목부터 500개
+      tree: async function () {
+        needMember();
+        var r = await Promise.all([sb.from('prayers').select('id,week_of,user_id,person_name,body,created_at').order('week_of', { ascending: false }).order('created_at', { ascending: false }).limit(500), sb.rpc('prayer_marks', { p_weeks: null })]), by = {};
+        (ok(r[1]) || []).forEach(function (m) { by[m.id] = m; });
+        return ok(r[0]).map(function (p) { return Object.assign(p, { mine: p.user_id === state.user.id, names: [], me: false, answered_at: null }, by[p.id]); });
+      },
+      pray: async function (id, on) {
+        needMember();
+        ok(await (on ? sb.from('prayer_checks').upsert({ prayer_id: id, user_id: state.user.id }, { onConflict: 'prayer_id,user_id', ignoreDuplicates: true }) : sb.from('prayer_checks').delete().eq('prayer_id', id).eq('user_id', state.user.id)));
+      },
+      answer: async function (id, on) {
+        needMember();
+        ok(await (on ? sb.from('prayer_answers').upsert({ prayer_id: id, user_id: state.user.id }, { onConflict: 'prayer_id', ignoreDuplicates: true }) : sb.from('prayer_answers').delete().eq('prayer_id', id)));
+      },
       reminder: async function () { return state.user ? ok(await sb.from('prayer_reminders').select('enabled,days,at_time').eq('user_id', state.user.id).maybeSingle()) : null; },
       saveReminder: async function (o) { needMember(); ok(await sb.from('prayer_reminders').upsert({ user_id: state.user.id, enabled: o.enabled, days: o.days, at_time: o.at_time })); }
     },

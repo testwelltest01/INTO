@@ -108,7 +108,24 @@ window.createDemoApi = function (DEFAULTS) {
     var row = function (id, week, uid, name, body, by) { return { id: id, week_of: week, user_id: uid, person_name: name, body: body, created_by: by || uid, created_name: by ? '관리자' : name, edited_name: null, created_at: t, updated_at: t }; };
     var m = find('profiles', 'u-member');
     d.prayers = [row('p1', last, 'u-member', m ? m.name : '성도', '새로 시작한 일에 지혜를 주시도록'), row('p2', last, null, '박새봄', '부모님의 건강을 위해', 'u-admin'), row('p3', thisSunday(), null, '박새봄', '이번 주 면접을 담대하게 볼 수 있도록', 'u-admin')];
+    // 기도나무가 비어 보이지 않게 예전 주의 예시도 함께
+    var old = ['가족의 구원을 위해', '새 직장에 잘 적응하도록', '아이들이 건강하게 자라도록', '수술이 잘 되고 회복되도록', '말씀을 매일 읽는 습관', '진로를 정하는 데 지혜를', '이웃과의 관계 회복', '교회 새가족이 잘 정착하도록'], who = ['박새봄', '서지우', '최다온', '관리자', '정하늘', '한결'];
+    d.prayer_checks = {}; d.prayer_answers = {};
+    for (var i = 0; i < 34; i++) {
+      var name = who[i % who.length], id = 'o' + i, wk = U.ymd(new Date(U.toDate(thisSunday()).getTime() - (2 + Math.floor(i / 5)) * 7 * 864e5));
+      d.prayers.unshift(row(id, wk, name === '관리자' ? 'u-admin' : null, name, old[i % old.length], 'u-admin'));
+      d.prayer_checks[id] = [[], ['u-2'], ['u-admin', 'u-2'], ['u-member'], ['u-member', 'u-2'], ['u-admin', 'u-2', 'u-member']][(i * 5 + (i >> 2)) % 6];
+      if (i % 5 === 3) d.prayer_answers[id] = { by: 'u-admin', at: t };
+    }
     persist(); return d.prayers;
+  }
+  function checks() { prayers(); var d = load(); if (!d.prayer_checks) d.prayer_checks = {}; if (!d.prayer_answers) d.prayer_answers = {}; return d; }
+  function bible() {
+    var d = load(); if (d.bible) return d.bible;
+    var up = function (n) { return Array.from({ length: n }, function (_, i) { return i + 1; }); };
+    d.bible = { 'u-2': { 1: up(50), 2: up(40), 3: up(27), 4: up(20), 8: up(4), 19: up(72), 20: up(31), 40: up(28), 41: up(16), 42: up(24), 43: up(21), 44: up(9), 45: up(16), 50: up(4), 59: up(5), 62: up(2) },
+      'u-member': { 1: up(12), 19: up(23), 43: up(21), 45: up(5), 65: up(1) }, 'u-admin': { 1: up(50), 2: up(18), 17: up(10), 23: up(30), 40: up(28), 66: up(8) } };
+    persist(); return d.bible;
   }
 
   var api = {
@@ -244,6 +261,24 @@ window.createDemoApi = function (DEFAULTS) {
       remove: async function (id) { needAdmin(); delete (load().game_scores || {})[id]; persist(); }
     },
 
+    bible: {
+      shelf: async function () {
+        var p = needMember(), b = bible(), all = {}, out = { together: {}, mine: clone(b[p.id] || {}), people: [] };
+        Object.keys(b).forEach(function (id) {
+          var u = find('profiles', id), books = {}, sum = 0; if (!u || u.status !== 'active') return;
+          Object.keys(b[id]).forEach(function (k) { books[k] = b[id][k].length; sum += books[k]; b[id][k].forEach(function (c) { (all[k] = all[k] || {})[c] = 1; }); });
+          if (sum) out.people.push({ name: u.name, mine: id === p.id, total: sum, books: books });
+        });
+        Object.keys(all).forEach(function (k) { out.together[k] = Object.keys(all[k]).length; });
+        out.people.sort(byDesc('total')); return delay(out);
+      },
+      mark: async function (book, add, remove) {
+        var p = needMember(), b = bible(), m = b[p.id] = b[p.id] || {}, s = {};
+        (m[book] || []).concat(add).forEach(function (c) { s[c] = 1; }); remove.forEach(function (c) { delete s[c]; });
+        m[book] = Object.keys(s).map(Number); if (!m[book].length) delete m[book]; persist(); return clone(m[book] || []);
+      }
+    },
+
     prayers: {
       list: async function (week) {
         var p = needMember();
@@ -264,6 +299,19 @@ window.createDemoApi = function (DEFAULTS) {
         persist(); return clone(x);
       },
       remove: async function (id) { needMember(); var d = load(); d.prayers = prayers().filter(function (x) { return x.id !== id; }); persist(); },
+      marks: async function (weeks) {
+        var p = needMember(), d = checks();
+        return prayers().filter(function (x) { return !weeks || weeks.indexOf(x.week_of) >= 0; }).map(function (x) {
+          var c = (d.prayer_checks[x.id] || []).filter(function (u) { return find('profiles', u); }), a = d.prayer_answers[x.id];
+          return { id: x.id, names: c.map(function (u) { return find('profiles', u).name; }), me: c.indexOf(p.id) >= 0, answered_at: a ? a.at : null, answered_name: a ? (find('profiles', a.by) || {}).name : null, can_undo: !!a && (isAdmin() || [a.by, x.user_id, x.created_by].indexOf(p.id) >= 0) };
+        });
+      },
+      tree: async function () {
+        var p = needMember(), by = {}; (await api.prayers.marks()).forEach(function (m) { by[m.id] = m; });
+        return delay(clone(prayers()).map(function (x) { x.mine = x.user_id === p.id; return Object.assign(x, by[x.id]); }).sort(byDesc('week_of')));
+      },
+      pray: async function (id, on) { var p = needMember(), d = checks(), c = (d.prayer_checks[id] || []).filter(function (u) { return u !== p.id; }); d.prayer_checks[id] = on ? c.concat(p.id) : c; persist(); },
+      answer: async function (id, on) { var p = needMember(), d = checks(); if (on) d.prayer_answers[id] = { by: p.id, at: now() }; else delete d.prayer_answers[id]; persist(); },
       reminder: async function () { var p = me(); return p && (load().prayer_reminders || {})[p.id] || null; },
       saveReminder: async function (o) { var p = needMember(), d = load(); (d.prayer_reminders = d.prayer_reminders || {})[p.id] = clone(o); persist(); }
     },
