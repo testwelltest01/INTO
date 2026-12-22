@@ -580,8 +580,8 @@
         var n = list.filter(function (m) { return x[0] === 'all' ? m.status !== 'withdrawn' : m.status === x[0]; }).length;
         return '<button class="chip-btn' + (st === x[0] ? ' on' : '') + '" data-st="' + x[0] + '">' + x[1] + ' <small>' + n + '</small></button>';
       }).join('') + '<button class="chip-btn' + (teamOnly ? ' on' : '') + '" data-teamonly>' + icon('music', 'inline-ic') + '찬양팀 <small>' + list.filter(function (m) { return (m.teams || []).indexOf('worship') >= 0; }).length + '</small></button>';
-      ctx.el.querySelector('#mtable').innerHTML = panel('회원 ' + shown.length + '명', table(['이름', '이메일', '연락처', '가입일', '상태', '권한', '찬양팀', ''], shown.map(function (m) {
-        return { cells: ['<b class="nw">' + esc(m.name) + '</b>' + (m.id === meId ? ' <span class="chip">나</span>' : ''), esc(m.email || ''), '<span class="nw">' + esc(m.phone || '-') + '</span>', '<span class="nw">' + U.fmtDate(m.created_at) + '</span>',
+      ctx.el.querySelector('#mtable').innerHTML = panel('회원 ' + shown.length + '명', table(['이름', '이메일', '연락처', '생일', '가입일', '상태', '권한', '찬양팀', ''], shown.map(function (m) {
+        return { cells: ['<b class="nw">' + esc(m.name) + '</b>' + (m.id === meId ? ' <span class="chip">나</span>' : ''), esc(m.email || ''), '<span class="nw">' + esc(m.phone || '-') + '</span>', '<span class="nw">' + (Calendar.label(m.birthday) || '-') + '</span>', '<span class="nw">' + U.fmtDate(m.created_at) + '</span>',
           '<select data-mst="' + m.id + '"' + (m.id === meId ? ' disabled' : '') + '>' + ST.map(function (s) { return '<option value="' + s[0] + '"' + (m.status === s[0] ? ' selected' : '') + '>' + s[1] + '</option>'; }).join('') + '</select>',
           '<select data-mrole="' + m.id + '"' + (m.id === meId ? ' disabled' : '') + '><option value="member"' + (m.role === 'member' ? ' selected' : '') + '>성도</option><option value="admin"' + (m.role === 'admin' ? ' selected' : '') + '>관리자</option></select>',
           '<label class="switch sm"><input type="checkbox" data-team="' + m.id + '"' + ((m.teams || []).indexOf('worship') >= 0 ? ' checked' : '') + '><i></i></label>',
@@ -619,8 +619,8 @@
     }
     ctx.el.querySelector('#msearch').oninput = U.debounce(function (e) { q = e.target.value.trim().toLowerCase(); draw(); }, 150);
     ctx.el.querySelector('[data-csv]').onclick = function () {
-      U.downloadCSV('회원명단_' + U.ymd(new Date()) + '.csv', ['이름', '이메일', '연락처', '가입일', '상태', '권한', '찬양팀'],
-        list.map(function (m) { return [m.name, m.email, m.phone || '', U.fmtDate(m.created_at), { active: '정상', pending: '승인 대기', blocked: '이용 제한', withdrawn: '탈퇴' }[m.status], m.role === 'admin' ? '관리자' : '성도', (m.teams || []).indexOf('worship') >= 0 ? 'Y' : '']; }));
+      U.downloadCSV('회원명단_' + U.ymd(new Date()) + '.csv', ['이름', '이메일', '연락처', '생일', '가입일', '상태', '권한', '찬양팀'],
+        list.map(function (m) { return [m.name, m.email, m.phone || '', Calendar.label(m.birthday), U.fmtDate(m.created_at), { active: '정상', pending: '승인 대기', blocked: '이용 제한', withdrawn: '탈퇴' }[m.status], m.role === 'admin' ? '관리자' : '성도', (m.teams || []).indexOf('worship') >= 0 ? 'Y' : '']; }));
     };
     draw();
   }, Object.assign({ title: '회원 관리' }, A));

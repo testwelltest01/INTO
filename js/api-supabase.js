@@ -52,6 +52,7 @@ window.createSupabaseApi = function (DEFAULTS, cfg) {
     photos: ['url', 'thumb_url', 'caption', 'tag', 'sort', 'taken_on'],
     scores: ['title', 'artist', 'song_key', 'memo', 'worship_date', 'sort_order', 'file_path', 'file_name', 'file_size', 'page_count', 'pages', 'youtube_url'],
     setlists: ['worship_date', 'title', 'memo', 'items'],
+    events: ['title', 'kind', 'starts_on', 'ends_on', 'start_time', 'end_time', 'place', 'memo', 'repeats', 'repeat_until'],
     popups: ['title', 'body', 'image_url', 'link_url', 'show_popup', 'starts_at', 'ends_at']
   };
 
@@ -90,7 +91,7 @@ window.createSupabaseApi = function (DEFAULTS, cfg) {
       signUp: async function (o) {
         var data = ok(await sb.auth.signUp({
           email: o.email, password: o.password,
-          options: { data: { name: o.name, phone: o.phone || null }, emailRedirectTo: redirectURL() }
+          options: { data: { name: o.name, phone: o.phone || null, birthday: o.birthday || null, birthday_open: o.birthday_open !== false }, emailRedirectTo: redirectURL() }
         }));
         if (data.user && data.user.identities && data.user.identities.length === 0) throw new Error('이미 가입된 이메일이에요.');
         if (!data.session) return { needsConfirm: true };
@@ -115,7 +116,7 @@ window.createSupabaseApi = function (DEFAULTS, cfg) {
     profiles: {
       updateMe: async function (o) {
         if (!state.user) throw new Error('로그인이 필요해요.');
-        var p = ok(await sb.from('profiles').update(pick(o, ['name', 'phone'])).eq('id', state.user.id).select().single());
+        var p = ok(await sb.from('profiles').update(pick(o, ['name', 'phone', 'birthday', 'birthday_open'])).eq('id', state.user.id).select().single());
         state.profile = p; return p;
       },
       withdraw: async function () {
@@ -125,7 +126,7 @@ window.createSupabaseApi = function (DEFAULTS, cfg) {
         ok(await sb.from('game_scores').delete().eq('user_id', state.user.id));
         ok(await sb.from('prayer_checks').delete().eq('user_id', state.user.id));
         ok(await sb.from('bible_reads').delete().eq('user_id', state.user.id));
-        ok(await sb.from('profiles').update({ status: 'withdrawn', name: '탈퇴한 회원', phone: null }).eq('id', state.user.id));
+        ok(await sb.from('profiles').update({ status: 'withdrawn', name: '탈퇴한 회원', phone: null, birthday: null }).eq('id', state.user.id));
         await api.auth.signOut();
       },
       list: async function () { return ok(await sb.from('profiles').select('*').order('created_at', { ascending: false })); },
@@ -236,6 +237,19 @@ window.createSupabaseApi = function (DEFAULTS, cfg) {
     },
 
     // 실시간 예배·영상 목록 (Edge Function 'youtube')
+    // 달력: 교회 일정과 성도 생일 (누가 보고 고칠 수 있는지는 DB 규칙이 정함)
+    calendar: {
+      range: async function (from, to) { needMember(); return ok(await sb.rpc('calendar', { p_from: from, p_to: to })); },
+      save: async function (o) {
+        needMember(); var row = pick(o, FIELDS.events);
+        if (!o.id) return ok(await sb.from('events').insert(row).select('id').single());
+        var r = ok(await sb.from('events').update(row).eq('id', o.id).select('id'));
+        if (!r.length) throw new Error('이미 지워졌거나 고칠 수 없는 일정이에요.');
+        return r[0];
+      },
+      remove: async function (id) { needMember(); if (!ok(await sb.from('events').delete().eq('id', id).select('id')).length) throw new Error('이미 지워졌거나 지울 수 없는 일정이에요.'); }
+    },
+
     youtube: {
       status: function () { return callYoutube({}); },
       all: function () { return callYoutube({ all: true }); }
