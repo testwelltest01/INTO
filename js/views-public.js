@@ -10,10 +10,10 @@
   /* ---------------- 홈 ---------------- */
   App.route('/', async function (ctx) {
     var h = C().home, w = C().worship, L = C().links;
-    var cur = null, notices = [], photos = [];
+    var cur = null, notices = [];
     try {
-      var r = await Promise.all([App.api.questions.current(), App.api.notices.list(), App.api.photos.list()]);
-      cur = r[0]; notices = r[1].slice(0, 3); photos = r[2].slice(0, 8);
+      var r = await Promise.all([App.api.questions.current(), App.api.notices.list()]);
+      cur = r[0]; notices = r[1].slice(0, 3);
     } catch (e) { console.warn(e); }
     if (!ctx.alive()) return;
 
@@ -77,9 +77,6 @@
       (notices.length ? '<section class="container home-news"><div class="section-row"><h2 class="section-title sm">교회 소식</h2><a href="#/news" class="more">전체 보기 ' + icon('chevron-right') + '</a></div>' +
         '<div class="list-card">' + notices.map(noticeRow).join('') + '</div></section>' : '') +
 
-      (photos.length ? '<section class="container home-gallery"><div class="section-row"><h2 class="section-title sm">갤러리</h2><a href="#/gallery" class="more">더 보기 ' + icon('chevron-right') + '</a></div>' +
-        '<div class="photo-grid">' + photos.map(function (p, i) { return '<button class="ph" data-ph="' + i + '"><img src="' + esc(p.thumb_url || p.url) + '" alt="' + esc(p.caption || '') + '" loading="lazy"></button>'; }).join('') + '</div></section>' : '') +
-
       (App.canInstall() ? '<section class="container"><button class="install-card" data-install>' + U.markSVG() + '<div><b>홈 화면에 인투처치 앱 추가하기</b><span>앱처럼 바로 열고, 이번 주 나눔을 놓치지 마세요</span></div>' + icon('chevron-right') + '</button></section>'
         : (window.Install && !Install.env.mobile && !Install.standalone() ? '<section class="container"><div class="install-card pc"><div class="is-qr" data-home-qr></div><div><b>휴대폰에 인투처치 앱 설치하기</b><span>휴대폰 카메라로 QR 코드를 찍으면 설치 안내가 열려요</span><a class="more" href="#/install">설치 안내 보기 ' + icon('chevron-right') + '</a></div></div></section>' : ''));
 
@@ -95,11 +92,9 @@
       dots.forEach(function (d) { d.onclick = function () { goTo(+d.dataset.dot); restart(); }; });
       var restart = function () { clearInterval(timer); timer = setInterval(function () { if (!document.body.contains(sl)) return clearInterval(timer); goTo(idx + 1); }, 5000); };
       setDot(0); restart();
-      sl.addEventListener('click', function (e) { var im = e.target.closest('img'); if (im) U.lightbox(h.slides, +im.dataset.i); });
+      // 사진을 누르면 갤러리로 넘어가서 그 사진을 크게 보여 줌
+      sl.addEventListener('click', function (e) { var im = e.target.closest('img'); if (im) App.go('/gallery?photo=' + encodeURIComponent(h.slides[+im.dataset.i])); });
     }
-    U.$$('[data-ph]', ctx.el).forEach(function (b) {
-      b.onclick = function () { U.lightbox(photos.map(function (p) { return p.url; }), +b.dataset.ph); };
-    });
     var ib = ctx.el.querySelector('[data-install]'); if (ib) ib.onclick = App.install;
     var hq = ctx.el.querySelector('[data-home-qr]');
     if (hq) Install.qrSVG(Install.installURL()).then(function (svg) { hq.innerHTML = svg; }).catch(function () { });
@@ -234,6 +229,15 @@
       U.$$('[data-i]', ctx.el).forEach(function (b) { b.onclick = function () { U.lightbox(shown.map(function (p) { return p.url; }), +b.dataset.i); }; });
     }
     draw();
+
+    // 홈 슬라이드에서 넘어온 사진(#/gallery?photo=주소)은 바로 크게. 닫으면 갤러리의 그 사진 자리
+    var want = ctx.query.photo, urls = list.map(function (p) { return p.url; }), at = urls.indexOf(want);
+    if (!want) return;
+    history.replaceState(null, '', '#/gallery'); // 다른 화면에 갔다 돌아왔을 때 또 열리지 않게
+    if (at >= 0) {
+      ctx.el.querySelector('[data-i="' + at + '"]').scrollIntoView({ block: 'center', behavior: 'instant' });
+      U.lightbox(urls, at);
+    } else if ((C().home.slides || []).indexOf(want) >= 0) U.lightbox([want], 0); // 슬라이드에만 있는 사진
   }, { title: '갤러리' });
 
   /* ---------------- 예배 문의 / 새가족 신청 ---------------- */

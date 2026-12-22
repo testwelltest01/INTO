@@ -194,7 +194,7 @@
 
   /* ---------- 모달 ---------- */
   U.modal = function (opts) {
-    // opts: {title, html, wide, onMount(root, close)}
+    // opts: {title, html, wide, onMount(root, close), leave: 다른 화면으로 가면(뒤로 가기 등) 닫기}
     return new Promise(function (resolve) {
       var wrap = document.createElement('div');
       wrap.className = 'modal-wrap';
@@ -210,9 +210,12 @@
         document.body.classList.remove('no-scroll');
         setTimeout(function () { wrap.remove(); }, 200);
         document.removeEventListener('keydown', onKey);
+        window.removeEventListener('hashchange', onLeave);
         resolve(val);
       }
       function onKey(e) { if (e.key === 'Escape') close(null); }
+      function onLeave() { close(null); }
+      if (opts.leave) window.addEventListener('hashchange', onLeave);
       document.addEventListener('keydown', onKey);
       wrap.addEventListener('click', function (e) {
         if (e.target === wrap || e.target.closest('[data-close]')) close(null);
@@ -232,7 +235,7 @@
   U.lightbox = function (urls, index) {
     var i = index || 0;
     U.modal({
-      wide: true,
+      wide: true, leave: true,
       html: '<div class="lightbox"><img alt=""><button class="lb-prev" aria-label="이전">' + U.icon('chevron-left') + '</button><button class="lb-next" aria-label="다음">' + U.icon('chevron-right') + '</button><button class="lb-close icon-btn" data-close aria-label="닫기">' + U.icon('close') + '</button><div class="lb-count"></div></div>',
       onMount: function (root) {
         root.classList.add('modal-lightbox');

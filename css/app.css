@@ -215,7 +215,7 @@ body.drawer-open .drawer-dim { opacity: 1; pointer-events: auto; }
 .ways-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .way-btn { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 8px 10px; background: var(--ink); color: var(--paper); border-radius: 6px; text-decoration: none; font-size: .9rem; text-align: center; }
 .way-btn:hover { background: #2f2a26; }
-.home-news, .home-gallery { padding-top: 30px; }
+.home-news { padding-top: 30px; }
 .photo-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .photo-grid.big { grid-template-columns: repeat(2, 1fr); gap: 8px; }
 .chips + .photo-grid { margin-top: 20px; } /* 갤러리: 태그 버튼과 사진 사이 */
