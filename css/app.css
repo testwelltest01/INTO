@@ -514,7 +514,7 @@ body.admin-nav-open .admin-dim { opacity: 1; pointer-events: auto; }
 .img-prev img { width: 100%; height: 100%; object-fit: cover; }
 .img-prev.empty-img .ic { width: 28px; height: 28px; color: var(--muted); }
 .img-btns { display: flex; gap: 6px; flex-wrap: wrap; }
-.admin-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.admin-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(150px, 50% - 6px), 1fr)); gap: 12px; }
 .ap { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; display: grid; }
 .ap-img { padding: 0; border: 0; aspect-ratio: 1; cursor: zoom-in; background: var(--bg-2); }
 .ap-img img { width: 100%; height: 100%; object-fit: cover; }
@@ -541,6 +541,16 @@ body.admin-nav-open .admin-dim { opacity: 1; pointer-events: auto; }
 .il-tools { display: flex; justify-content: center; }
 .il-add { aspect-ratio: 1; border: 1px dashed var(--line-2); border-radius: 8px; background: none; cursor: pointer; display: grid; place-items: center; align-content: center; gap: 4px; color: var(--muted); font-size: .8rem; }
 .il-add span { padding: 0 6px; text-align: center; word-break: keep-all; }
+/* 사진 순서 바꾸기: 손잡이·맨 앞으로 버튼, 끄는 동안의 모습 */
+.ap, .il { position: relative; }
+.ph-btn { position: absolute; top: 6px; left: 6px; width: 36px; height: 36px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 8px; background: rgba(30, 26, 23, .55); color: #fff; cursor: pointer; }
+.ph-btn .ic { width: 20px; height: 20px; }
+.ph-btn.grip { cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.ph-btn.first { left: auto; right: 6px; }
+.ap:first-child .ph-btn.first { display: none; }
+.sorting { cursor: grabbing; -webkit-user-select: none; user-select: none; }
+.sorting .ap, .sorting .il { transition: transform .16s; }
+.sorting .drag { z-index: 5; transition: none; opacity: .92; box-shadow: 0 10px 28px rgba(30, 26, 23, .35); pointer-events: none; }
 /* 슬라이드 사진을 갤러리에서 고르는 창 */
 .modal-pick { display: flex; flex-direction: column; overflow: hidden; }
 .modal-pick .modal-body { padding: 0; display: flex; flex-direction: column; min-height: 0; }

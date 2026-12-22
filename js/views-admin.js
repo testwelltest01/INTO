@@ -462,11 +462,13 @@
     var list = await App.api.photos.list();
     if (!ctx.alive()) return;
     var tags = []; list.forEach(function (p) { if (p.tag && tags.indexOf(p.tag) < 0) tags.push(p.tag); });
-    ctx.el.innerHTML = toolbar('<p class="muted">사진은 업로드 전에 자동으로 줄여서(최대 1600px) 저장돼요. 여러 장을 한 번에 고를 수 있어요.</p>',
+    ctx.el.innerHTML = toolbar('<p class="muted">사진을 끌어서 순서를 바꿀 수 있어요. 휴대폰은 사진 왼쪽 위 손잡이를 잡고 끌어 주세요. 앞의 8장은 홈에도 나와요.<br>사진은 업로드 전에 자동으로 줄여서(최대 1600px) 저장돼요. 여러 장을 한 번에 고를 수 있어요.</p>',
       '<button class="btn btn-primary" data-up>' + icon('plus') + '사진 올리기</button>') +
       '<datalist id="taglist">' + tags.map(function (t) { return '<option value="' + esc(t) + '">'; }).join('') + '</datalist>' +
       panel('사진 ' + list.length + '장', list.length ? '<div class="admin-photos">' + list.map(function (p) {
         return '<div class="ap" data-id="' + p.id + '"><button class="ap-img" data-view><img src="' + esc(p.thumb_url || p.url) + '" alt="" loading="lazy"></button>' +
+          '<button type="button" class="ph-btn grip" aria-label="순서 옮기기 (끌거나 방향키)">' + icon('grip') + '</button>' +
+          '<button type="button" class="ph-btn first" data-first aria-label="맨 앞으로" title="맨 앞으로">' + icon('to-top') + '</button>' +
           '<input class="ap-cap" placeholder="설명" value="' + esc(p.caption || '') + '" data-k="caption">' +
           '<div class="ap-row"><input class="ap-tag" list="taglist" placeholder="태그" value="' + esc(p.tag || '') + '" data-k="tag"><button class="icon-btn danger-text" data-del aria-label="삭제">' + icon('trash') + '</button></div></div>';
       }).join('') + '</div>' : '<div class="empty">사진이 없어요.</div>');
@@ -479,8 +481,17 @@
       }
       App.render();
     });
+    // 순서: 옮길 때마다 바로 저장. 연달아 옮기면 차례대로 저장하고, 실패하면 저장된 순서로 되돌림
+    var grid = ctx.el.querySelector('.admin-photos'), saving = Promise.resolve();
+    function saveOrder() {
+      var ids = U.$$('.ap', grid).map(function (c) { return c.dataset.id; });
+      saving = saving.then(function () { return App.api.photos.reorder(ids); })
+        .then(function () { U.toast('순서를 저장했어요.'); }, function (e) { U.toast(U.errMsg(e), 'error'); if (ctx.alive()) App.render(); });
+    }
+    if (grid) U.sortable(grid, { item: '.ap', handle: '.grip', grab: '.ap-img', onMove: saveOrder });
     U.$$('.ap', ctx.el).forEach(function (card) {
       var id = card.dataset.id;
+      card.querySelector('[data-first]').onclick = function () { grid.insertBefore(card, grid.firstElementChild); saveOrder(); };
       U.$$('[data-k]', card).forEach(function (inp) {
         inp.onchange = guard(async function () { var o = {}; o[inp.dataset.k] = inp.value.trim(); await App.api.photos.update(id, o); U.toast('저장했어요.'); });
       });
@@ -621,7 +632,7 @@
       { k: 'heroImage', t: 'image', label: '메인 그래픽 이미지' },
       { k: 'principles', t: 'list', label: '세 가지 방향', item: [{ k: 'en', t: 'text', label: '영문 제목' }, { k: 'ko', t: 'text', label: '한글 소제목' }, { k: 'text', t: 'textarea', label: '내용' }, { k: 'verse', t: 'text', label: '말씀' }] },
       { k: 'place', t: 'group', label: '예배 장소 소개 (갈색 띠)', fields: [{ k: 'label', t: 'text', label: '윗줄' }, { k: 'name', t: 'text', label: '장소 이름' }, { k: 'desc', t: 'textarea', label: '설명' }, { k: 'address', t: 'text', label: '주소' }, { k: 'linkLabel', t: 'text', label: '버튼 글자' }, { k: 'linkUrl', t: 'text', label: '버튼 링크' }] },
-      { k: 'slides', t: 'images', label: '슬라이드 사진', hint: '5~10장이 보기 좋아요. "새 사진 올리기"로 올린 사진은 슬라이드에만 나오고 갤러리에는 안 나와요.' },
+      { k: 'slides', t: 'images', label: '슬라이드 사진', hint: '사진을 끌어서 순서를 바꿀 수 있어요. 휴대폰은 사진 왼쪽 위 손잡이를 잡고 끌어 주세요. 5~10장이 보기 좋아요.<br>"새 사진 올리기"로 올린 사진은 슬라이드에만 나오고 갤러리에는 안 나와요.' },
       { k: 'waysTitle', t: 'text', label: '"함께하는 방법" 제목' }
     ] },
     about: { label: '우리는 인투처치입니다', fields: [
@@ -728,7 +739,7 @@
           }).join('') + '<button type="button" class="btn btn-sm btn-ghost" data-add="' + path + '" data-kind="str">' + icon('plus') + '문단 추가</button></div>';
         case 'image': return '<div class="field"><span>' + f.label + '</span><div class="img-field" data-img="' + path + '"></div></div>';
         case 'images': return '<div class="field"><span>' + f.label + ' <small class="muted">(' + (val || []).length + '장)</small></span>' + (f.hint ? '<small class="muted">' + f.hint + '</small>' : '') + '<div class="img-list">' + (val || []).map(function (u, i) {
-            return '<div class="il"><img src="' + esc(u) + '" alt=""><div class="il-tools">' + listTools(path, i, val.length) + '</div></div>';
+            return '<div class="il"><img src="' + esc(u) + '" alt=""><button type="button" class="ph-btn grip" aria-label="순서 옮기기 (끌거나 방향키)">' + icon('grip') + '</button><div class="il-tools">' + listTools(path, i, val.length) + '</div></div>';
           }).join('') + '<button type="button" class="il-add" data-pickimg="' + path + '">' + icon('image') + '<span>갤러리에서 고르기</span></button>' +
             '<button type="button" class="il-add" data-addimg="' + path + '">' + icon('plus') + '<span>새 사진 올리기</span></button></div></div>';
         case 'group': return '<fieldset class="group"><legend>' + f.label + '</legend>' + f.fields.map(function (sf) { return fieldHTML(sf, path + '.' + sf.k, (val || {})[sf.k]); }).join('') + '</fieldset>';
@@ -763,6 +774,14 @@
         };
       });
       U.$$('[data-pickimg]', root).forEach(function (b) {
+        U.sortable(b.parentNode, {
+          item: '.il', handle: '.grip', grab: 'img',
+          onMove: function (from, to) {
+            var arr = getPath(draft, b.dataset.pickimg); arr.splice(to, 0, arr.splice(from, 1)[0]); dirty = true; draw();
+            U.toast('순서를 바꿨어요. 저장을 눌러야 앱에 반영돼요.');
+            return root.querySelector('.img-list');
+          }
+        });
         b.onclick = guard(async function () {
           var before = getPath(draft, b.dataset.pickimg) || [], after = await pickFromGallery(before);
           if (!after || !ctx.alive() || after.join('\n') === before.join('\n')) return;

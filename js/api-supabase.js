@@ -277,6 +277,16 @@ window.createSupabaseApi = function (DEFAULTS, cfg) {
         return ok(await sb.from('photos').insert(pick(o, FIELDS.photos)).select().single());
       },
       update: async function (id, o) { return ok(await sb.from('photos').update(pick(o, ['caption', 'tag', 'sort'])).eq('id', id).select().single()); },
+      // ids: 앞에서부터의 순서. 그 사이 지워진 사진은 건너뛰고, 새로 올라온 사진은 맨 앞에 둠
+      reorder: async function (ids) {
+        var rows = ok(await sb.from('photos').select('id,url,sort').order('sort', { ascending: false }).order('created_at', { ascending: false }));
+        var at = {}; ids.forEach(function (id, i) { at[id] = i + 1; });
+        var changed = rows.slice().sort(function (a, b) { return (at[a.id] || 0) - (at[b.id] || 0) || rows.indexOf(a) - rows.indexOf(b); })
+          .map(function (r, i) { return { id: r.id, url: r.url, sort: rows.length - i, was: r.sort }; })
+          .filter(function (r) { return r.sort !== r.was; })
+          .map(function (r) { return { id: r.id, url: r.url, sort: r.sort }; });
+        if (changed.length) ok(await sb.from('photos').upsert(changed)); // 한 번에 저장 (일부만 바뀌는 일 없음)
+      },
       remove: async function (id) {
         var p = ok(await sb.from('photos').select('url,thumb_url').eq('id', id).maybeSingle());
         ok(await sb.from('photos').delete().eq('id', id));

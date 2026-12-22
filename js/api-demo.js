@@ -369,6 +369,7 @@ window.createDemoApi = function (DEFAULTS) {
         d.photos.push(p); persist(); return clone(p);
       },
       update: async function (id, o) { needAdmin(); var p = find('photos', id); Object.assign(p, o); persist(); return clone(p); },
+      reorder: async function (ids) { needAdmin(); ids.forEach(function (id, i) { find('photos', id).sort = ids.length - i; }); persist(); },
       remove: async function (id) { needAdmin(); var d = load(); d.photos = d.photos.filter(function (p) { return String(p.id) !== String(id); }); persist(); }
     },
 
