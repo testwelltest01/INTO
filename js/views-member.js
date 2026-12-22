@@ -148,7 +148,7 @@
 
         '<h2 class="sub-title">내 나눔 <span class="muted">' + answers.length + '</span></h2>' +
         (answers.length ? '<div class="list-card">' + answers.slice(0, 10).map(function (a) {
-          return '<a class="list-row" href="#/q/week/' + a.question_id + '"><span class="lr-icon">' + icon('question') + '</span><span class="lr-body"><span class="lr-title">' + esc(a.question_title || '나눔지') + '</span><span class="lr-sub">' + esc(a.body.slice(0, 60)) + (a.is_anonymous ? ' · 익명' : '') + '</span></span>' + icon('chevron-right', 'lr-arrow') + '</a>';
+          return '<a class="list-row" href="#/q/week/' + a.question_id + '"><span class="lr-icon">' + icon('trio') + '</span><span class="lr-body"><span class="lr-title">' + esc(a.question_title || '나눔지') + '</span><span class="lr-sub">' + esc(a.body.slice(0, 60)) + (a.is_anonymous ? ' · 익명' : '') + '</span></span>' + icon('chevron-right', 'lr-arrow') + '</a>';
         }).join('') + '</div>' : '<div class="empty sm">아직 남긴 나눔이 없어요. <a href="#/q">이번 주 나눔지 보러 가기</a></div>') +
 
         '<h2 class="sub-title">내 질문 <span class="muted">' + qnas.length + '</span></h2>' +

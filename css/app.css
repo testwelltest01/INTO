@@ -22,7 +22,7 @@
   --font: 'IBM Plex Sans KR', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif;
   --serif: 'Times New Roman', Times, 'Noto Serif KR', serif;
   --top-h: 60px;
-  --tab-h: 62px;
+  --tab-h: 56px;
   --safe-b: env(safe-area-inset-bottom, 0px);
   --safe-t: env(safe-area-inset-top, 0px);
 }
@@ -134,9 +134,9 @@ code { background: rgba(66, 59, 54, .08); padding: 1px 6px; border-radius: 4px; 
   height: calc(var(--tab-h) + var(--safe-b)); padding-bottom: var(--safe-b);
   background: rgba(243, 241, 236, .96); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-top: 1px solid var(--line);
 }
-.tab { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-decoration: none; font-size: .7rem; color: var(--muted); }
-.tab .ic { width: 24px; height: 24px; }
-.tab.active { color: var(--ink); font-weight: 600; }
+.tab { display: grid; place-items: center; text-decoration: none; color: var(--muted); }
+.tab .ic { width: 27px; height: 27px; }
+.tab.active { color: var(--ink); }
 .tab.active .ic { stroke-width: 2.1; }
 body:not(.is-admin) { padding-bottom: calc(var(--tab-h) + var(--safe-b) + 14px); }
 
@@ -600,8 +600,8 @@ body.admin-nav-open .admin-dim { opacity: 1; pointer-events: auto; }
 .pr-time { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 
 /* ---------- 함께 자라는 나무: 가운데 버튼 ---------- */
-.tab-tree { position: relative; justify-content: flex-end; padding-bottom: 8px; }
-.tab-tree i { position: absolute; left: 50%; top: -20px; width: 58px; height: 58px; margin-left: -29px; border-radius: 50%; display: grid; place-items: center; background: #4F6B45; color: #F8F5EF; border: 4px solid var(--paper); box-shadow: 0 -1px 0 var(--line), 0 4px 12px rgba(66, 59, 54, .22); transition: transform .15s; }
+.tab-tree { position: relative; }
+.tab-tree i { position: absolute; left: 50%; top: -17px; width: 58px; height: 58px; margin-left: -29px; border-radius: 50%; display: grid; place-items: center; background: #4F6B45; color: #F8F5EF; border: 4px solid var(--paper); box-shadow: 0 -1px 0 var(--line), 0 4px 12px rgba(66, 59, 54, .22); transition: transform .15s; }
 .tab-tree i .ic { width: 30px; height: 30px; }
 .tab-tree:active i { transform: scale(.94); }
 .tab-tree.active i { background: var(--ink); }
