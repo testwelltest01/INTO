@@ -274,8 +274,11 @@
   function imageField(el, url, onChange, folder) {
     el.innerHTML = (url ? '<div class="img-prev"><img src="' + esc(url) + '" alt=""></div>' : '<div class="img-prev empty-img">' + icon('image') + '</div>') +
       '<div class="img-btns"><button type="button" class="btn btn-sm btn-ghost" data-up>' + icon('camera') + (url ? '변경' : '업로드') + '</button>' +
+      (folder === 'content' ? '<button type="button" class="btn btn-sm btn-ghost" data-gal>' + icon('image') + '갤러리</button>' : '') +
       '<button type="button" class="btn btn-sm btn-ghost" data-url>URL</button>' +
       (url ? '<button type="button" class="btn btn-sm btn-ghost danger-text" data-rm>빼기</button>' : '') + '</div>';
+    var gal = el.querySelector('[data-gal]');
+    if (gal) gal.onclick = guard(async function () { var r = await pickFromGallery(url ? [url] : [], true); if (r) onChange(r[0]); });
     el.querySelector('[data-up]').onclick = async function () {
       var b = this; U.busy(b, true);
       var r = await App.pickAndUpload({ folder: folder || 'misc' });
@@ -496,15 +499,13 @@
         inp.onchange = guard(async function () { var o = {}; o[inp.dataset.k] = inp.value.trim(); await App.api.photos.update(id, o); U.toast('저장했어요.'); });
       });
       card.querySelector('[data-del]').onclick = guard(async function () {
-        // 사진 파일까지 지워지므로, 홈 슬라이드에 쓰는 사진이면 슬라이드에서 먼저 뺌
-        var url = list.filter(function (x) { return String(x.id) === id; })[0].url;
-        var home = (await App.api.content.getAll()).home || {}, inSlides = (home.slides || []).indexOf(url) >= 0;
-        if (!(await U.confirm(inSlides ? '홈 슬라이드에도 나오는 사진이에요.\n삭제하면 홈 슬라이드에서도 빠져요. 삭제할까요?' : '이 사진을 삭제할까요?', '삭제', true))) return;
-        if (inSlides) {
-          home.slides = home.slides.filter(function (u) { return u !== url; });
-          await App.api.content.set('home', home);
-          App.content = await App.api.content.getAll();
-        }
+        // 사진 파일까지 지워지므로, 다른 화면(홈 슬라이드, 항목 사진 등)에 쓰는 사진이면 거기서 먼저 뺌
+        var url = list.filter(function (x) { return String(x.id) === id; })[0].url, all = await App.api.content.getAll();
+        var used = Object.keys(SCHEMA).filter(function (k) { return dropPhoto(all[k], url); });
+        var where = used.map(function (k) { return '[' + SCHEMA[k].label + ']'; }).join(', ');
+        if (!(await U.confirm(used.length ? where + ' 화면에도 나오는 사진이에요.\n삭제하면 거기서도 빠져요. 삭제할까요?' : '이 사진을 삭제할까요?', '삭제', true))) return;
+        for (var i = 0; i < used.length; i++) await App.api.content.set(used[i], all[used[i]]);
+        if (used.length) App.content = await App.api.content.getAll();
         await App.api.photos.remove(id); card.remove(); U.toast('삭제했어요.');
       });
       card.querySelector('[data-view]').onclick = function () { var p = list.filter(function (x) { return String(x.id) === id; })[0]; U.lightbox([p.url], 0); };
@@ -650,11 +651,11 @@
     ] },
     community: { label: '예배와 공동체', fields: [
       { k: 'title', t: 'text', label: '페이지 제목' },
-      { k: 'items', t: 'list', label: '항목', item: [{ k: 'en', t: 'text', label: '영문' }, { k: 'ko', t: 'text', label: '한글 제목' }, { k: 'text', t: 'textarea', label: '설명' }] }
+      { k: 'items', t: 'list', label: '항목', item: [{ k: 'en', t: 'text', label: '영문' }, { k: 'ko', t: 'text', label: '한글 제목' }, { k: 'text', t: 'textarea', label: '설명' }, { k: 'image', t: 'image', label: '사진 (선택)' }] }
     ] },
     foundation: { label: 'FOUNDATION', fields: [
       { k: 'title', t: 'text', label: '페이지 제목' },
-      { k: 'items', t: 'list', label: '항목', item: [{ k: 'title', t: 'text', label: '제목' }, { k: 'text', t: 'textarea', label: '내용' }] },
+      { k: 'items', t: 'list', label: '항목', item: [{ k: 'title', t: 'text', label: '제목' }, { k: 'text', t: 'textarea', label: '내용' }, { k: 'image', t: 'image', label: '사진 (선택)' }] },
       { k: 'closing', t: 'text', label: '마지막 문장' }
     ] },
     links: { label: '링크', fields: [
@@ -668,9 +669,21 @@
     ] }
   };
 
-  // 갤러리에서 슬라이드 사진 고르기: 지금 목록(used)을 받아 고친 목록을 돌려줌 (취소하면 null)
-  // 사진 위 숫자는 슬라이드에 나오는 순서. 갤러리에 없는 사진은 그대로 둠
-  async function pickFromGallery(used) {
+  // 콘텐츠(o) 안에서 이 사진 주소를 모두 뺌. 목록에서는 지우고, 한 장짜리 칸은 비움. 뺀 것이 있으면 true
+  function dropPhoto(o, url) {
+    var hit = false;
+    Object.keys(o || {}).forEach(function (k) {
+      if (Array.isArray(o[k])) { var n = o[k].length; o[k] = o[k].filter(function (x) { return x !== url; }); hit = hit || o[k].length !== n; }
+      if (o[k] === url) { o[k] = ''; hit = true; }
+      else if (o[k] && typeof o[k] === 'object') hit = dropPhoto(o[k], url) || hit;
+    });
+    return hit;
+  }
+
+  // 갤러리에서 사진 고르기: 지금 목록(used)을 받아 고친 목록을 돌려줌 (취소하면 null)
+  // 여러 장(슬라이드): 사진 위 숫자는 나오는 순서. 갤러리에 없는 사진은 그대로 둠
+  // 한 장(one): 누르면 바로 그 사진 하나를 돌려줌
+  async function pickFromGallery(used, one) {
     var list = await App.api.photos.list(), sel = used.slice(), tags = [];
     if (!list.length) { U.toast('갤러리에 사진이 없어요. 관리자 → 갤러리에서 먼저 올려 주세요.', 'error'); return null; }
     list.forEach(function (p) { if (p.tag && tags.indexOf(p.tag) < 0) tags.push(p.tag); });
@@ -681,7 +694,7 @@
           '<div class="pick-grid">' + list.map(function (p, i) {
             return '<button type="button" class="pick" data-pick="' + i + '" aria-label="' + esc(p.caption || (i + 1) + '번째 사진') + '"><img src="' + esc(p.thumb_url || p.url) + '" alt="" loading="lazy"><i></i></button>';
           }).join('') + '</div></div>' +
-        '<div class="pick-foot"><span data-pcount aria-live="polite"></span><button type="button" class="btn btn-ghost" data-close>취소</button><button type="button" class="btn btn-primary" data-ok>적용</button></div>',
+        '<div class="pick-foot"><span data-pcount aria-live="polite"></span><button type="button" class="btn btn-ghost" data-close>취소</button>' + (one ? '' : '<button type="button" class="btn btn-primary" data-ok>적용</button>') + '</div>',
       onMount: function (root, close) {
         root.classList.add('modal-pick');
         var items = U.$$('[data-pick]', root);
@@ -689,13 +702,14 @@
           items.forEach(function (b) {
             var n = sel.indexOf(list[+b.dataset.pick].url);
             b.classList.toggle('on', n >= 0); b.setAttribute('aria-pressed', String(n >= 0));
-            b.querySelector('i').textContent = n >= 0 ? n + 1 : '';
+            b.querySelector('i').textContent = n < 0 ? '' : one ? '✓' : n + 1;
           });
-          root.querySelector('[data-pcount]').textContent = '슬라이드 ' + sel.length + '장';
+          root.querySelector('[data-pcount]').textContent = one ? '넣을 사진을 눌러 주세요' : '슬라이드 ' + sel.length + '장';
         }
         items.forEach(function (b) {
           b.onclick = function () {
             var u = list[+b.dataset.pick].url;
+            if (one) return close([u]);
             if (sel.indexOf(u) >= 0) sel = sel.filter(function (x) { return x !== u; }); else sel.push(u);
             mark();
           };
@@ -706,7 +720,7 @@
             items.forEach(function (b) { b.hidden = !!c.dataset.ptag && list[+b.dataset.pick].tag !== c.dataset.ptag; });
           };
         });
-        root.querySelector('[data-ok]').onclick = function () { close(sel); };
+        if (!one) root.querySelector('[data-ok]').onclick = function () { close(sel); };
         mark();
       }
     });

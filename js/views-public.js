@@ -175,7 +175,7 @@
     var c = C().community;
     ctx.el.innerHTML = App.pageHead(c.title) +
       '<section class="container community">' + c.items.map(function (it, i) {
-        return '<article class="comm-item"><div class="comm-no">0' + (i + 1) + '</div><h2>' + esc(it.en) + '</h2><h3>' + esc(it.ko) + '</h3><p>' + text(it.text) + '</p></article>';
+        return '<article class="comm-item">' + (it.image ? '<img class="comm-img" src="' + esc(it.image) + '" alt="" loading="' + (i < 2 ? 'eager' : 'lazy') + '">' : '') + '<div class="comm-no">0' + (i + 1) + '</div><h2>' + esc(it.en) + '</h2><h3>' + esc(it.ko) + '</h3><p>' + text(it.text) + '</p></article>';
       }).join('') + '</section>';
   }, { title: '예배와 공동체' });
 
@@ -183,8 +183,9 @@
   App.route('/foundation', async function (ctx) {
     var f = C().foundation;
     ctx.el.innerHTML = App.pageHead(f.title) +
-      '<section class="container foundation">' + f.items.map(function (it) {
-        return '<article class="fd-item"><h2>' + esc(it.title) + '</h2><p>' + text(it.text) + '</p></article>';
+      '<section class="container foundation">' + f.items.map(function (it, i) {
+        return '<article class="fd-item' + (it.image ? ' has-img' : '') + '">' + (it.image ? '<img class="fd-img" src="' + esc(it.image) + '" alt="" loading="' + (i < 2 ? 'eager' : 'lazy') + '">' : '') +
+          '<div><h2>' + esc(it.title) + '</h2><p>' + text(it.text) + '</p></div></article>';
       }).join('') +
       (f.closing ? '<p class="fd-closing">' + esc(f.closing) + '</p>' : '') + '</section>';
   }, { title: 'FOUNDATION' });
