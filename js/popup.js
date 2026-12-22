@@ -120,8 +120,9 @@
     // 앱이 이미 열려 있을 때 휴대폰 알림을 누르면 서비스워커가 알려 줌
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.addEventListener('message', function (e) {
-        var m = e.data && e.data.type === 'into-open' && /[?&]popup=(\d+)/.exec(e.data.url || '');
-        if (!m) return;
+        if (!e.data || e.data.type !== 'into-open') return;
+        var url = e.data.url || '', m = /[?&]popup=(\d+)/.exec(url);
+        if (!m) { if (url.indexOf('#/') >= 0) App.go(url.slice(url.indexOf('#/') + 1)); return; } // 기도 알림 등: 그 화면으로
         want = m[1];
         var open = U.$('.modal-wrap.show .modal-popup .pop-foot [data-close]');
         if (open) open.click();                                // 떠 있던 팝업은 새 글로 바꿈

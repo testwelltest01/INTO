@@ -427,7 +427,7 @@
     App.api.auth.onChange(function (snap, event) {
       App.session = snap;
       if (event === 'PASSWORD_RECOVERY') { App.go('/reset', true); return; }
-      App.refreshChrome();
+      App.refreshChrome(); Push.sync();
     });
 
     if (authHash) {

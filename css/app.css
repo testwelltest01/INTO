@@ -579,6 +579,27 @@ body.admin-nav-open .admin-dim { opacity: 1; pointer-events: auto; }
 .pick-foot span { margin-right: auto; font-weight: 600; font-size: .92rem; }
 .sticky-save { position: sticky; bottom: 0; display: flex; gap: 8px; justify-content: flex-end; padding: 12px 0 calc(12px + var(--safe-b)); background: linear-gradient(transparent, #EAE7E1 30%); flex-wrap: wrap; }
 
+/* ---------- 기도제목 ---------- */
+.share-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 22px 0 4px; padding: 4px; border-radius: 12px; background: rgba(66, 59, 54, .09); scroll-margin-top: calc(var(--top-h) + 12px); }
+.share-tabs button { border: 0; background: none; font: inherit; font-weight: 600; color: var(--muted); padding: 10px 0; border-radius: 9px; cursor: pointer; }
+.share-tabs button.on { background: var(--paper); color: var(--ink); box-shadow: var(--shadow); }
+.share-tabs small { font-weight: 500; opacity: .7; }
+.pray-form [hidden] { display: none; }
+.pray-form .chips { margin-bottom: 8px; }
+.pray-form input[name=person] { margin-bottom: 6px; }
+.pray-form textarea { min-height: 76px; }
+.pray-form .af-bar .btn-ghost { margin-left: 0; }
+.prayer .a-tools .ic { width: 14px; height: 14px; margin-right: 2px; }
+.pr-item + .pr-item { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 10px; }
+.pr-item .a-foot { margin-top: 4px; gap: 8px; }
+.pr-item .a-tools { flex: none; }
+.pr-old { display: grid; gap: 4px; max-height: 50vh; overflow-y: auto; }
+.pr-old .check { align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.pr-old small { display: block; }
+.pr-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.pr-days .chip-btn { padding: 9px 0; text-align: center; }
+.pr-time { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
 /* ---------- 실시간 예배 · 영상 ---------- */
 .live-home { margin-bottom: 12px; }
 .live-home.top { margin: 14px auto 0; }
