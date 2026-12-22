@@ -70,6 +70,16 @@ window.createSupabaseApi = function (DEFAULTS, cfg) {
     throw new Error(msg || '알림 서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.');
   }
 
+  // 유튜브 서버 함수 부르기. code 'no_key' 는 아직 유튜브 키를 넣지 않은 상태
+  async function callYoutube(body) {
+    var r = await sb.functions.invoke('youtube', { body: body });
+    if (!r.error) return r.data;
+    var d = {};
+    try { d = await r.error.context.json(); } catch (e) { }
+    var err = new Error(d.error || '영상을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.'); err.code = d.code;
+    throw err;
+  }
+
   var api = {
     mode: 'supabase',
     client: sb,
@@ -165,6 +175,12 @@ window.createSupabaseApi = function (DEFAULTS, cfg) {
       unsubscribe: async function (endpoint) { ok(await sb.rpc('push_unsubscribe', { p_endpoint: endpoint })); },
       deviceCount: async function () { return ok(await sb.rpc('push_device_count')) || 0; },
       send: async function (id) { return callPush({ action: 'send', id: id }); }
+    },
+
+    // 실시간 예배·영상 목록 (Edge Function 'youtube')
+    youtube: {
+      status: function () { return callYoutube({}); },
+      all: function () { return callYoutube({ all: true }); }
     },
 
     questions: {

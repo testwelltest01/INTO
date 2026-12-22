@@ -25,11 +25,14 @@
     ].filter(function (x) { return x[0]; });
 
     ctx.el.innerHTML =
+      '<section class="container live-home top" data-live="top" hidden></section>' +
       '<section class="hero container">' +
         '<h1 class="hero-title">' + h.heroLines.map(esc).join('<br>') + '</h1>' +
         '<div class="hero-slogan">' + h.sloganLines.map(function (s) { return '<p>' + esc(s) + '</p>'; }).join('') + '</div>' +
         '<p class="hero-intro">' + text(h.intro) + '</p>' +
       '</section>' +
+
+      '<section class="container live-home" data-live="rest" hidden></section>' +
 
       '<section class="container home-cards">' +
         (cur ? '<a class="wq-card" href="#/q/week/' + cur.id + '">' +
@@ -82,6 +85,8 @@
 
       (App.canInstall() ? '<section class="container"><button class="install-card" data-install>' + U.markSVG() + '<div><b>홈 화면에 인투처치 앱 추가하기</b><span>앱처럼 바로 열고, 이번 주 나눔을 놓치지 마세요</span></div>' + icon('chevron-right') + '</button></section>'
         : (window.Install && !Install.env.mobile && !Install.standalone() ? '<section class="container"><div class="install-card pc"><div class="is-qr" data-home-qr></div><div><b>휴대폰에 인투처치 앱 설치하기</b><span>휴대폰 카메라로 QR 코드를 찍으면 설치 안내가 열려요</span><a class="more" href="#/install">설치 안내 보기 ' + icon('chevron-right') + '</a></div></div></section>' : ''));
+
+    Live.paint();
 
     // 슬라이드
     var sl = ctx.el.querySelector('#slides');

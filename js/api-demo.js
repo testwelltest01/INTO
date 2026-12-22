@@ -222,6 +222,18 @@ window.createDemoApi = function (DEFAULTS) {
       }
     },
 
+    // 데모에서는 유튜브 대신 예시 영상
+    youtube: {
+      status: async function () { return delay({ live: null, next: null }); },
+      all: async function () {
+        var pics = ['slide-05', 'gallery-10', 'slide-10', 'gallery-08', 'slide-04', 'slide-06'], sun = U.toDate(thisSunday()).getTime();
+        return delay({ channel: { title: '인투처치', url: '' }, live: null, next: null, videos: pics.map(function (p, i) {
+          var u = 'assets/photos/' + p + '.jpg', at = new Date(sun - (i + 1) * 7 * 86400000);
+          return { id: 'demo' + i, demo: true, title: '[예시] ' + U.weekLabel(at) + ' 예배', state: 'none', at: at.toISOString(), sec: 3600 + i * 241, embed: true, thumb: u, cover: u };
+        }) });
+      }
+    },
+
     questions: {
       list: async function (opt) {
         var all = opt && opt.all && isAdmin();

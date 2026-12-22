@@ -69,7 +69,7 @@
 
     App.mountShell(o.admin ? 'admin' : 'public');
     var el = App.shell === 'admin' ? $('#admin-view') : $('#view');
-    App.setActiveNav(path);
+    App.setActiveNav(path); Live.paint();
     if (App.shell === 'admin') $('#admin-title').textContent = o.title || '관리자';
     document.title = (o.title ? o.title + ' · ' : '') + 'INTO CHURCH';
     el.innerHTML = '<div class="loading"><span class="spinner"></span></div>';
@@ -89,7 +89,7 @@
     ['/', '홈'], ['/about', '우리는 인투처치입니다'], ['/worship', '주일 예배 안내'],
     ['/community', '예배와 공동체'], ['/foundation', 'FOUNDATION']
   ];
-  var APP_NAV = [['/news', '교회 소식'], ['/q', '이번 주 나눔'], ['/q/board', '질문 게시판'], ['/mix', '나눔 조 나누기'], ['/gallery', '갤러리'], ['/contact', '예배 문의']];
+  var APP_NAV = [['/news', '교회 소식'], ['/q', '이번 주 나눔'], ['/q/board', '질문 게시판'], ['/mix', '나눔 조 나누기'], ['/videos', '영상'], ['/gallery', '갤러리'], ['/contact', '예배 문의']];
 
   App.brandHTML = function () {
     return '<a href="#/" class="brand" aria-label="INTO CHURCH 홈">' +
@@ -120,7 +120,7 @@
         '<footer id="footer" class="footer"></footer>' +
         '<nav class="tabbar" id="tabbar" aria-label="하단 메뉴">' +
           App.tab('/', 'home', '홈') + App.tab('/news', 'news', '소식') + App.tab('/q', 'question', '나눔') +
-          App.tab('/gallery', 'image', '갤러리') + App.tab('/me', 'user', 'MY') +
+          App.tab('/videos', 'play', '영상') + App.tab('/gallery', 'image', '갤러리') + App.tab('/me', 'user', 'MY') +
         '</nav>' +
         '<div class="drawer" id="drawer" aria-hidden="true"></div>' +
         '<div class="drawer-dim" id="drawer-dim"></div>';
@@ -444,7 +444,7 @@
 
     Popup.init();
     await App.render();
-    Push.sync();
+    Push.sync(); Live.start();
     // 켤 때 뜨는 창은 한 번에 하나씩: 팝업 공지 → (닫으면) 앱 설치 안내 또는 알림 권하기
     var inapp = window.Install && Install.env.inapp;
     if (inapp) { Install.maybeAuto(); await new Promise(function (r) { setTimeout(r, 1500); }); } // 카카오톡 등은 브라우저로 넘기는 안내가 먼저
