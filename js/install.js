@@ -494,6 +494,7 @@
     var h = document.documentElement;
     h.classList.toggle('standalone', Install.standalone());
     h.classList.toggle('ios', env.ios);
+    h.classList.toggle('ios26', env.ios && env.iosVer >= 26);
     h.classList.toggle('android', env.android);
     if (env.inapp) h.classList.add('inapp');
     window.addEventListener('beforeinstallprompt', function (e) {
