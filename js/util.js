@@ -89,6 +89,97 @@
     var t; return function () { var a = arguments, me = this; clearTimeout(t); t = setTimeout(function () { fn.apply(me, a); }, ms); };
   };
 
+  /* ---------- 끌어서 순서 바꾸기 (마우스·터치 공용) ----------
+   * U.sortable(box, { item, handle, grab, onMove(from, to) })
+   *  - handle: 손잡이. 터치는 여기를 잡아야 끌림 (사진을 잡으면 평소처럼 화면이 스크롤됨)
+   *  - grab:   마우스는 여기를 바로 끌어도 됨
+   *  - 손잡이에서 방향키를 누르면 한 칸씩 이동
+   *  - onMove 는 자리가 실제로 바뀐 뒤에만 불림. 목록을 새로 그렸다면 새 box 를 돌려주면 됨
+   * 칸 크기가 모두 같은 격자를 전제로 함 */
+  U.sortable = function (box, o) {
+    function items() { return U.$$(o.item, box); }
+    function put(els, from, to) {
+      box.insertBefore(els[from], to > from ? els[to].nextSibling : els[to]);
+      return o.onMove(from, to) || box;
+    }
+
+    box.addEventListener('dragstart', function (e) { e.preventDefault(); });
+    box.addEventListener('keydown', function (e) {
+      var d = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
+      if (!d || !e.target.closest(o.handle)) return;
+      e.preventDefault();
+      var els = items(), from = els.indexOf(e.target.closest(o.item)), to = from + d;
+      if (to < 0 || to >= els.length) return;
+      var h = U.$$(o.item, put(els, from, to))[to].querySelector(o.handle);
+      if (h) h.focus();
+    });
+
+    box.addEventListener('pointerdown', function (e) {
+      var byHandle = e.target.closest(o.handle), it = e.target.closest(o.item);
+      if (!it || e.button || !e.isPrimary) return;
+      if (!byHandle && !(e.pointerType === 'mouse' && e.target.closest(o.grab))) return;
+      if (byHandle) e.preventDefault();
+      var els = items(), from = els.indexOf(it), to = from, on = false, raf = 0, mid = null;
+      var x0 = e.clientX, y0 = e.clientY, s0 = window.scrollY, x = x0, y = y0, pid = e.pointerId;
+
+      function begin() {
+        on = true; s0 = window.scrollY;
+        mid = els.map(function (el) { var r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2 + s0]; });
+        box.classList.add('sorting'); it.classList.add('drag');
+        try { it.setPointerCapture(pid); } catch (err) { /* 없어도 동작 */ }
+        raf = requestAnimationFrame(tick);
+      }
+      function place() {
+        var dx = x - x0, dy = y - y0 + window.scrollY - s0, cx = mid[from][0] + dx, cy = mid[from][1] + dy, best = Infinity, t = from;
+        it.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+        mid.forEach(function (m, i) { var q = (m[0] - cx) * (m[0] - cx) + (m[1] - cy) * (m[1] - cy); if (q < best) { best = q; t = i; } });
+        if (t === to) return;
+        to = t;
+        els.forEach(function (el, i) {
+          if (i === from) return;
+          var j = from < i && i <= to ? i - 1 : to <= i && i < from ? i + 1 : i;
+          el.style.transform = j === i ? '' : 'translate(' + (mid[j][0] - mid[i][0]) + 'px,' + (mid[j][1] - mid[i][1]) + 'px)';
+        });
+      }
+      // 화면 위·아래 끝으로 가져가면 자동으로 스크롤
+      function tick() {
+        var r = box.getBoundingClientRect(), up = 110 - y, down = y - (window.innerHeight - 110), v = 0;
+        if (up > 0 && r.top < 80) v = -Math.min(18, 2 + up / 5);
+        else if (down > 0 && r.bottom > window.innerHeight - 80) v = Math.min(18, 2 + down / 5);
+        if (v) { window.scrollBy({ top: v, behavior: 'instant' }); place(); }
+        raf = requestAnimationFrame(tick);
+      }
+      function move(ev) {
+        if (ev.pointerId !== pid) return;
+        x = ev.clientX; y = ev.clientY;
+        if (!on && Math.abs(x - x0) + Math.abs(y - y0) > 5) begin();
+        if (on) place();
+      }
+      function end(commit) {
+        document.removeEventListener('pointermove', move);
+        document.removeEventListener('pointerup', up);
+        document.removeEventListener('pointercancel', cancel);
+        document.removeEventListener('keydown', esc);
+        cancelAnimationFrame(raf);
+        if (!on) return;
+        box.classList.remove('sorting'); it.classList.remove('drag');
+        els.forEach(function (el) { el.style.transform = ''; });
+        // 놓을 때 생기는 클릭으로 사진이 크게 열리지 않게
+        var stop = function (ev) { ev.stopPropagation(); ev.preventDefault(); };
+        box.addEventListener('click', stop, true);
+        setTimeout(function () { box.removeEventListener('click', stop, true); }, 50);
+        if (commit && to !== from) put(els, from, to);
+      }
+      function up(ev) { if (ev.pointerId === pid) end(true); }
+      function cancel(ev) { if (ev.pointerId === pid) end(false); }
+      function esc(ev) { if (ev.key === 'Escape') end(false); }
+      document.addEventListener('pointermove', move);
+      document.addEventListener('pointerup', up);
+      document.addEventListener('pointercancel', cancel);
+      document.addEventListener('keydown', esc);
+    });
+  };
+
   /* ---------- 토스트 ---------- */
   U.toast = function (msg, type) {
     var box = U.$('#toasts');
@@ -243,6 +334,8 @@
     image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>',
     user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
     users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5.5 6.5-5.5s5.5 2 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c1.8.8 3 2.6 3.5 5.2"/>',
+    grip: '<path stroke-width="3" stroke-linecap="round" d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"/>',
+    'to-top': '<path d="M5 4h14M12 20V9M7 13.5l5-5 5 5"/>',
     menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
     close: '<path d="M6 6l12 12M18 6 6 18"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
