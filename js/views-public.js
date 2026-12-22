@@ -194,7 +194,7 @@
   App.route('/news', async function (ctx) {
     var list = await App.api.notices.list();
     if (!ctx.alive()) return;
-    ctx.el.innerHTML = App.pageHead('교회 소식', '인투처치의 공지와 소식을 전해요') +
+    ctx.el.innerHTML = App.pageHead('둘러보기') + App.browseTabs('/news') +
       '<section class="container"><div data-push></div>' + (list.length ? '<div class="list-card">' + list.map(noticeRow).join('') + '</div>' : '<div class="empty">아직 등록된 소식이 없어요.</div>') + '</section>';
     Push.mount(ctx.el.querySelector('[data-push]'), { nudge: true });
   }, { title: '교회 소식' });
@@ -224,7 +224,7 @@
     function note(p) { return [p.taken_on && U.fmtDate(p.taken_on), p.caption].filter(Boolean).join(' · '); }
     function draw() {
       var shown = list.filter(function (p) { return !cur || p.tag === cur; });
-      ctx.el.innerHTML = App.pageHead('갤러리', '함께한 시간들') +
+      ctx.el.innerHTML = App.pageHead('둘러보기') + App.browseTabs('/gallery') +
         '<section class="container">' +
           (tags.length > 1 ? '<div class="chips">' + ['<button class="chip-btn' + (!cur ? ' on' : '') + '" data-tag="">전체</button>'].concat(tags.map(function (t) { return '<button class="chip-btn' + (cur === t ? ' on' : '') + '" data-tag="' + esc(t) + '">' + esc(t) + '</button>'; })).join('') + '</div>' : '') +
           (shown.length ? '<div class="photo-grid big">' + shown.map(function (p, i) {

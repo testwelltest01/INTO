@@ -89,7 +89,13 @@
     ['/', '홈'], ['/about', '우리는 인투처치입니다'], ['/worship', '주일 예배 안내'],
     ['/community', '예배와 공동체'], ['/foundation', 'FOUNDATION']
   ];
-  var APP_NAV = [['/news', '교회 소식'], ['/q', '이번 주 나눔'], ['/q/board', '질문 게시판'], ['/mix', '나눔 조 나누기'], ['/videos', '영상'], ['/gallery', '갤러리'], ['/contact', '예배 문의']];
+  var APP_NAV = [['/news', '교회 소식'], ['/q', '이번 주 나눔'], ['/q/board', '질문 게시판'], ['/mix', '나눔 조 나누기'], ['/tree', '기도나무'], ['/tree/bible', '성경책장'], ['/videos', '영상'], ['/gallery', '갤러리'], ['/contact', '예배 문의']];
+
+  // 소식·영상·갤러리는 '둘러보기' 하나로 모음 (PC 위 메뉴와 하단 탭)
+  var TOP_NAV = [['/q', '이번 주 나눔'], ['/tree', '기도나무'], ['/news', '둘러보기']];
+  App.browseTabs = function (on) {
+    return '<div class="seg-tabs container">' + [['/news', '교회 소식'], ['/videos', '영상'], ['/gallery', '갤러리']].map(function (n) { return '<a href="#' + n[0] + '" class="' + (on === n[0] ? 'on' : '') + '">' + n[1] + '</a>'; }).join('') + '</div>';
+  };
 
   App.brandHTML = function () {
     return '<a href="#/" class="brand" aria-label="INTO CHURCH 홈">' +
@@ -110,7 +116,7 @@
             '<nav class="topnav" aria-label="주 메뉴">' +
               PUBLIC_NAV.map(function (n) { return '<a href="#' + n[0] + '" data-nav="' + n[0] + '">' + n[1] + '</a>'; }).join('') +
               '<span class="topnav-sep"></span>' +
-              APP_NAV.filter(function (n) { return n[0] !== '/q/board' && n[0] !== '/contact' && n[0] !== '/mix'; }).map(function (n) { return '<a href="#' + n[0] + '" data-nav="' + n[0] + '">' + n[1] + '</a>'; }).join('') +
+              TOP_NAV.map(function (n) { return '<a href="#' + n[0] + '" data-nav="' + n[0] + '">' + n[1] + '</a>'; }).join('') +
             '</nav>' +
             '<div class="top-actions" id="top-actions"></div>' +
           '</div>' +
@@ -118,8 +124,9 @@
         '<main id="view" class="view"></main>' +
         '<footer id="footer" class="footer"></footer>' +
         '<nav class="tabbar" id="tabbar" aria-label="하단 메뉴">' +
-          App.tab('/', 'home', '홈') + App.tab('/news', 'news', '소식') + App.tab('/q', 'question', '나눔') +
-          App.tab('/videos', 'play', '영상') + App.tab('/gallery', 'image', '갤러리') + App.tab('/me', 'user', 'MY') +
+          App.tab('/', 'home', '홈') + App.tab('/q', 'question', '나눔') +
+          '<a href="#/tree" data-nav="/tree" class="tab tab-tree"><i>' + icon('tree') + '</i><span>나무</span></a>' +
+          App.tab('/news', 'browse', '둘러보기') + App.tab('/me', 'user', 'MY') +
         '</nav>' +
         '<div class="drawer" id="drawer" aria-hidden="true"></div>' +
         '<div class="drawer-dim" id="drawer-dim"></div>';
@@ -191,6 +198,8 @@
       if (n === '/admin/scores' && path.indexOf('/admin/setlists') === 0) on = true;
       if (n === '/q' && path.indexOf('/q/board') === 0 && a.closest('.topnav')) on = false;
       if (n === '/q' && path.indexOf('/mix') === 0 && a.closest('.tabbar')) on = true;
+      if (n === '/news' && /^\/(videos|gallery)/.test(path) && a.closest('.tabbar, .topnav')) on = true;
+      if (n === '/tree' && path === '/tree/bible' && a.closest('.drawer')) on = false;
       if (n === '/me' && (path === '/login' || path === '/signup')) on = true;
       a.classList.toggle('active', on);
     });

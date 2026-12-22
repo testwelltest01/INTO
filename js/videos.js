@@ -39,7 +39,7 @@
   // 화면에 <div data-live="…"></div> 를 두면 상태가 바뀔 때마다 채워짐
   //   top: 라이브 중일 때만 (홈 맨 위) / rest: 라이브가 아닐 때만 (홈 중간) / full: 항상 (영상 화면)
   Live.paint = function () {
-    U.$$('[data-nav="/videos"]').forEach(function (a) { a.classList.toggle('is-live', !!(state && state.live)); });
+    U.$$('[data-nav="/videos"], .tabbar [data-nav="/news"], .topnav [data-nav="/news"]').forEach(function (a) { a.classList.toggle('is-live', !!(state && state.live)); });
     U.$$('[data-live]').forEach(function (box) {
       var at = box.dataset.live, full = at === 'full', v = state && (state.live || state.next), html = '';
       if (at === (state && state.live ? 'rest' : 'top')) {
@@ -88,7 +88,7 @@
   }
 
   App.route('/videos', async function (ctx) {
-    ctx.el.innerHTML = App.pageHead('예배 영상') + '<section class="container videos"><div data-live="full" hidden></div><div data-list><div class="loading"><span class="spinner"></span></div></div></section>';
+    ctx.el.innerHTML = App.pageHead('둘러보기') + App.browseTabs('/videos') + '<section class="container videos"><div data-live="full" hidden></div><div data-list><div class="loading"><span class="spinner"></span></div></div></section>';
     Live.paint();
     var box = ctx.el.querySelector('[data-list]'), has = false;
 
