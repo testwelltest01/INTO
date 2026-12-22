@@ -496,6 +496,12 @@
     h.classList.toggle('ios', env.ios);
     h.classList.toggle('ios26', env.ios && env.iosVer >= 26);
     h.classList.toggle('android', env.android);
+    // 화면이 시계 줄 밑까지 올라가는 앱인지 (예전 설정으로 설치한 아이폰 앱) → css/app.css 의 #status-strip
+    function clock() {
+      var d = document.createElement('div'); d.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:var(--clock);visibility:hidden';
+      document.body.appendChild(d); h.classList.toggle('under-clock', d.offsetHeight > 0); d.remove();
+    }
+    if (env.ios) { clock(); window.addEventListener('resize', clock); window.addEventListener('load', clock); }
     if (env.inapp) h.classList.add('inapp');
     window.addEventListener('beforeinstallprompt', function (e) {
       e.preventDefault(); Install.deferred = e;
