@@ -857,6 +857,22 @@ grant execute on function public.push_subscribe(text, text, text) to anon, authe
 grant execute on function public.push_unsubscribe(text) to anon, authenticated;
 grant execute on function public.push_device_count() to authenticated;
 
+-- ---------------------------------------------------------------------
+-- 유튜브 실시간 예배·영상 목록  (migrations/008 과 같은 내용)
+--   youtube_cache: 유튜브에서 받아 온 결과를 잠깐 저장해 모두가 나눠 씀 (Edge Function 'youtube')
+-- ---------------------------------------------------------------------
+create table if not exists public.youtube_cache (
+  id          text primary key,
+  data        jsonb,                                          -- 받아 온 결과
+  fetched_at  timestamptz,                                    -- 결과를 받은 시각
+  tried_at    timestamptz not null default 'epoch'            -- 마지막으로 유튜브에 물어본 시각
+);
+
+-- 정책을 두지 않고 권한도 거둠 → 서버 함수(service_role)만 읽고 씀
+alter table public.youtube_cache enable row level security;
+revoke all on public.youtube_cache from anon, authenticated;
+grant select, insert, update, delete on public.youtube_cache to service_role;
+
 -- =====================================================================
 -- 첫 관리자 지정 (앱에서 회원가입한 뒤 아래 한 줄을 이메일만 바꿔 실행)
 --   update public.profiles set role = 'admin', status = 'active' where email = 'admin@into.or.kr';
