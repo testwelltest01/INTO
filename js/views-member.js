@@ -63,24 +63,26 @@
           '<label class="field"><span>비밀번호 <em>*</em> <small class="muted">6자 이상</small></span><div class="pw-wrap"><input name="password" type="password" required minlength="6" autocomplete="new-password"><button type="button" class="pw-eye" aria-label="비밀번호 보기">' + icon('eye') + '</button></div></label>' +
           '<label class="field"><span>비밀번호 확인 <em>*</em></span><input name="password2" type="password" required autocomplete="new-password"></label>' +
           '<label class="field"><span>연락처 <small class="muted">(선택)</small></span><input name="phone" type="tel" maxlength="20" placeholder="010-0000-0000" autocomplete="tel"></label>' +
-          '<label class="check"><input type="checkbox" name="agree"><span>[필수] 개인정보(이름·이메일·연락처)를 교회 공동체 운영 목적으로 수집·이용하는 데 동의합니다. <small class="muted">탈퇴 시 지체 없이 파기합니다.</small></span></label>' +
+          Calendar.bdayHTML(null, true, true) +
+          '<label class="check"><input type="checkbox" name="agree"><span>[필수] 개인정보(이름·이메일·연락처·생일)를 교회 공동체 운영 목적으로 수집·이용하는 데 동의합니다. <small class="muted">탈퇴 시 지체 없이 파기합니다.</small></span></label>' +
           '<button class="btn btn-primary btn-block" type="submit">가입하기</button>' +
           '<div class="auth-links">이미 계정이 있나요? <a href="#/login' + (ctx.query.next ? '?next=' + encodeURIComponent(ctx.query.next) : '') + '">로그인</a></div>' +
         '</form>' +
       '</section>';
     var f = ctx.el.querySelector('#signup-form');
-    bindPwEye(f);
+    bindPwEye(f); Calendar.bindBday(f);
     f.onsubmit = async function (e) {
       e.preventDefault();
-      var d = U.formData(f);
+      var d = U.formData(f), bday = Calendar.readBday(f);
       if (!d.name) return U.toast('이름을 입력해 주세요.', 'error');
       if (!/^\S+@\S+\.\S+$/.test(d.email)) return U.toast('이메일 형식을 확인해 주세요.', 'error');
       if ((f.password.value || '').length < 6) return U.toast('비밀번호는 6자 이상이어야 해요.', 'error');
       if (f.password.value !== f.password2.value) return U.toast('비밀번호가 서로 달라요.', 'error');
+      if (!bday) return U.toast('생일의 월과 일을 골라 주세요.', 'error');
       if (!d.agree) return U.toast('개인정보 수집·이용에 동의해 주세요.', 'error');
       var btn = f.querySelector('[type=submit]'); U.busy(btn, true);
       try {
-        var r = await App.api.auth.signUp({ email: d.email, password: f.password.value, name: d.name, phone: d.phone });
+        var r = await App.api.auth.signUp({ email: d.email, password: f.password.value, name: d.name, phone: d.phone, birthday: bday, birthday_open: f.birthday_open.checked });
         if (r.needsConfirm) {
           ctx.el.querySelector('.auth').innerHTML = '<div class="card done-card">' + icon('mail') + '<h2>인증 메일을 보냈어요</h2><p class="muted">' + esc(d.email) + ' 메일함에서 인증 링크를 누르면 가입이 완료돼요.<br>메일이 안 보이면 스팸함도 확인해 주세요.</p><a class="btn btn-primary" href="#/login">로그인 화면으로</a></div>';
           return;
@@ -137,7 +139,8 @@
         '<div class="me-card">' +
           '<div class="avatar">' + esc((p.name || '?').slice(0, 1)) + '</div>' +
           '<div class="me-info"><div class="me-name">' + esc(p.name) + ' ' + (p.role === 'admin' ? '<span class="chip">관리자</span>' : '') + statusChip + '</div>' +
-          '<div class="muted small">' + esc(p.email || '') + (p.phone ? ' · ' + esc(p.phone) : '') + '</div></div>' +
+          '<div class="muted small">' + esc(p.email || '') + (p.phone ? ' · ' + esc(p.phone) : '') + '</div>' +
+          '<div class="muted small">생일 ' + (p.birthday ? Calendar.label(p.birthday) + (p.birthday_open === false ? ' (나만 보기)' : '') : '미등록') + '</div></div>' +
           '<button class="btn btn-sm btn-ghost" data-edit>' + icon('edit') + '수정</button>' +
         '</div>' +
         (p.status === 'pending' ? App.pendingNotice() : '') +
@@ -168,12 +171,14 @@
     ctx.el.querySelector('[data-edit]').onclick = function () {
       U.modal({
         title: '내 정보 수정',
-        html: '<form class="form" id="pf"><label class="field"><span>이름</span><input name="name" value="' + esc(p.name) + '" maxlength="30" required></label><label class="field"><span>연락처</span><input name="phone" type="tel" value="' + esc(p.phone || '') + '" maxlength="20"></label><div class="modal-actions"><button type="button" class="btn btn-ghost" data-close>취소</button><button class="btn btn-primary">저장</button></div></form>',
+        html: '<form class="form" id="pf"><label class="field"><span>이름</span><input name="name" value="' + esc(p.name) + '" maxlength="30" required></label><label class="field"><span>연락처</span><input name="phone" type="tel" value="' + esc(p.phone || '') + '" maxlength="20"></label>' + Calendar.bdayHTML(p.birthday, p.birthday_open) + '<div class="modal-actions"><button type="button" class="btn btn-ghost" data-close>취소</button><button class="btn btn-primary">저장</button></div></form>',
         onMount: function (root, close) {
-          var f = root.querySelector('#pf');
+          var f = root.querySelector('#pf'); Calendar.bindBday(f);
           f.onsubmit = async function (e) {
             e.preventDefault();
-            try { await App.api.profiles.updateMe({ name: f.name.value.trim(), phone: f.phone.value.trim() }); App.session = await App.api.auth.current(); App.refreshChrome(); U.toast('저장했어요.'); close(); App.render(); }
+            var bday = Calendar.readBday(f);
+            if (bday === '') return U.toast('생일의 월과 일을 모두 골라 주세요.', 'error');
+            try { await App.api.profiles.updateMe({ name: f.name.value.trim(), phone: f.phone.value.trim(), birthday: bday, birthday_open: f.birthday_open.checked }); App.session = await App.api.auth.current(); App.refreshChrome(); U.toast('저장했어요.'); close(); App.render(); }
             catch (err) { U.toast(U.errMsg(err), 'error'); }
           };
         }

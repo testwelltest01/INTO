@@ -102,6 +102,18 @@ window.createDemoApi = function (DEFAULTS) {
   function thisSunday() { return U.sundayOf(new Date()); }
   function popups() { var d = load(); if (!d.popups) d.popups = []; return d.popups; }  // 예전 데모 데이터에는 없던 표
 
+  // 달력 예시: 이번 달에 볼 것이 있도록 오늘을 기준으로 만듦
+  function events() {
+    var d = load(); if (d.events) return d.events;
+    var day = function (n) { var t = new Date(); return U.ymd(new Date(t.getFullYear(), t.getMonth(), t.getDate() + n)); }, sun = U.toDate(thisSunday()), first = U.ymd(new Date(sun.getFullYear(), sun.getMonth(), sun.getDate() - 84)), id = 0;
+    var row = function (title, kind, s, t, st, et, place, memo, rep, by) { return { id: ++id, title: title, kind: kind, starts_on: s, ends_on: t, start_time: st, end_time: et, place: place, memo: memo, repeats: rep, repeat_until: null, created_by: by, created_at: now() }; };
+    d.events = [row('INTO WORSHIP', 'worship', first, first, '14:00', '15:00', 'STEADFAST COFFEE & WORKS', null, 'week', 'u-admin'), row('INTO TABLE', 'meet', first, first, '15:00', null, 'STEADFAST COFFEE & WORKS', '예배 후에 조별로 나눔을 해요.', 'week', 'u-admin'),
+      row('수련회', 'event', day(5), day(7), '10:00', '17:00', '가평', '준비물: 세면도구, 편한 옷', null, 'u-admin'), row('판교 점심 번개', 'meet', day(1), day(1), '12:00', '13:00', '판교역 1번 출구', '직장인 누구나 오세요!', null, 'u-2'), row('성탄 연습', 'etc', day(0), day(0), '19:30', null, null, null, null, 'u-member')];
+    d.seq.events = id + 1;
+    [['u-admin', day(3)], ['u-2', day(9)]].forEach(function (x) { var p = find('profiles', x[0]); if (p && !p.birthday) { p.birthday = x[1].slice(5); p.birthday_open = true; } });
+    persist(); return d.events;
+  }
+
   function prayers() {
     var d = load(); if (d.prayers) return d.prayers;
     var last = U.ymd(new Date(U.toDate(thisSunday()).getTime() - 7 * 864e5)), t = now();
@@ -141,7 +153,7 @@ window.createDemoApi = function (DEFAULTS) {
         if ((o.password || '').length < 6) throw new Error('비밀번호는 6자 이상이어야 해요.');
         if (d.profiles.some(function (p) { return p.email === email; })) throw new Error('이미 가입된 이메일이에요.');
         var settings = (await api.content.getAll()).settings || {};
-        var p = { id: 'u-' + U.uid(), email: email, pw: hash(o.password), name: o.name || email.split('@')[0], phone: o.phone || '', role: 'member', status: settings.require_approval ? 'pending' : 'active', created_at: now() };
+        var p = { id: 'u-' + U.uid(), email: email, pw: hash(o.password), name: o.name || email.split('@')[0], phone: o.phone || '', birthday: o.birthday || null, birthday_open: o.birthday_open !== false, role: 'member', status: settings.require_approval ? 'pending' : 'active', created_at: now() };
         d.profiles.push(p); persist();
         localStorage.setItem(SKEY, p.id); emit();
         return { needsConfirm: false, profile: publicProfile(p) };
@@ -168,12 +180,12 @@ window.createDemoApi = function (DEFAULTS) {
       updateMe: async function (o) {
         var p = me(); if (!p) throw new Error('로그인이 필요해요.');
         if (o.name !== undefined) p.name = o.name;
-        if (o.phone !== undefined) p.phone = o.phone;
+        ['phone', 'birthday', 'birthday_open'].forEach(function (k) { if (o[k] !== undefined) p[k] = o[k]; });
         persist(); emit(); return publicProfile(p);
       },
       withdraw: async function () {
         var p = me(); if (!p) return;
-        p.status = 'withdrawn'; p.name = '탈퇴한 회원'; p.phone = '';
+        p.status = 'withdrawn'; p.name = '탈퇴한 회원'; p.phone = ''; p.birthday = null;
         persist(); localStorage.removeItem(SKEY); emit();
       },
       list: async function () { needAdmin(); return load().profiles.map(publicProfile).sort(byDesc('created_at')); },
@@ -317,6 +329,28 @@ window.createDemoApi = function (DEFAULTS) {
     },
 
     // 데모에서는 유튜브 대신 예시 영상
+    calendar: {
+      range: async function (from, to) {
+        var p = needMember();
+        var ev = events().filter(function (e) { return e.starts_on <= to && (e.repeats ? !e.repeat_until || e.repeat_until >= from || e.ends_on >= from : e.ends_on >= from); }).map(function (e) {
+          var o = clone(e), by = find('profiles', e.created_by); o.author = by ? by.name : null; o.can_edit = isAdmin() || e.created_by === p.id; delete o.created_by; return o;
+        });
+        var bd = load().profiles.filter(function (x) { return x.status === 'active' && x.birthday && x.birthday_open !== false; }).map(function (x) { return { name: x.name, birthday: x.birthday, mine: x.id === p.id }; });
+        return delay({ events: ev, birthdays: bd });
+      },
+      save: async function (o) {
+        var p = needMember(), all = events(), d = load(), e;
+        if (o.id) { e = all.filter(function (x) { return x.id === o.id; })[0]; if (!e || !(isAdmin() || e.created_by === p.id)) throw new Error('이미 지워졌거나 고칠 수 없는 일정이에요.'); }
+        else { e = { id: d.seq.events++, created_by: p.id, created_at: now() }; all.push(e); }
+        Object.assign(e, o, { id: e.id }); persist(); return delay({ id: e.id });
+      },
+      remove: async function (id) {
+        var p = needMember(), d = load(), e = events().filter(function (x) { return x.id === id; })[0];
+        if (!e || !(isAdmin() || e.created_by === p.id)) throw new Error('이미 지워졌거나 지울 수 없는 일정이에요.');
+        d.events = d.events.filter(function (x) { return x.id !== id; }); persist();
+      }
+    },
+
     youtube: {
       status: async function () { return delay({ live: null, next: null }); },
       all: async function () {

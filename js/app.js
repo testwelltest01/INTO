@@ -89,12 +89,12 @@
     ['/', '홈'], ['/about', '우리는 인투처치입니다'], ['/worship', '주일 예배 안내'],
     ['/community', '예배와 공동체'], ['/foundation', 'FOUNDATION']
   ];
-  var APP_NAV = [['/news', '교회 소식'], ['/q', '이번 주 나눔'], ['/q/board', '질문 게시판'], ['/mix', '나눔 조 나누기'], ['/tree', '기도나무'], ['/tree/bible', '성경책장'], ['/videos', '영상'], ['/gallery', '갤러리'], ['/contact', '예배 문의']];
+  var APP_NAV = [['/news', '교회 소식'], ['/calendar', '달력'], ['/q', '이번 주 나눔'], ['/q/board', '질문 게시판'], ['/mix', '나눔 조 나누기'], ['/tree', '기도나무'], ['/tree/bible', '성경책장'], ['/videos', '영상'], ['/gallery', '갤러리'], ['/contact', '예배 문의']];
 
-  // 소식·영상·갤러리는 '둘러보기' 하나로 모음 (PC 위 메뉴와 하단 탭)
+  // 소식·달력·영상·갤러리는 '둘러보기' 하나로 모음 (PC 위 메뉴와 하단 탭)
   var TOP_NAV = [['/q', '이번 주 나눔'], ['/tree', '기도나무'], ['/news', '둘러보기']];
   App.browseTabs = function (on) {
-    return '<div class="seg-tabs container">' + [['/news', '교회 소식'], ['/videos', '영상'], ['/gallery', '갤러리']].map(function (n) { return '<a href="#' + n[0] + '" class="' + (on === n[0] ? 'on' : '') + '">' + n[1] + '</a>'; }).join('') + '</div>';
+    return '<div class="seg-tabs container">' + [['/news', '교회 소식'], ['/calendar', '달력'], ['/videos', '영상'], ['/gallery', '갤러리']].map(function (n) { return '<a href="#' + n[0] + '" class="' + (on === n[0] ? 'on' : '') + '">' + n[1] + '</a>'; }).join('') + '</div>';
   };
 
   App.brandHTML = function () {
@@ -198,7 +198,7 @@
       if (n === '/admin/scores' && path.indexOf('/admin/setlists') === 0) on = true;
       if (n === '/q' && path.indexOf('/q/board') === 0 && a.closest('.topnav')) on = false;
       if (n === '/q' && path.indexOf('/mix') === 0 && a.closest('.tabbar')) on = true;
-      if (n === '/news' && /^\/(videos|gallery)/.test(path) && a.closest('.tabbar, .topnav')) on = true;
+      if (n === '/news' && /^\/(calendar|videos|gallery)/.test(path) && a.closest('.tabbar, .topnav')) on = true;
       if (n === '/tree' && path === '/tree/bible' && a.closest('.drawer')) on = false;
       if (n === '/me' && (path === '/login' || path === '/signup')) on = true;
       a.classList.toggle('active', on);
