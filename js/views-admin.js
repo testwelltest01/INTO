@@ -485,7 +485,15 @@
         inp.onchange = guard(async function () { var o = {}; o[inp.dataset.k] = inp.value.trim(); await App.api.photos.update(id, o); U.toast('저장했어요.'); });
       });
       card.querySelector('[data-del]').onclick = guard(async function () {
-        if (!(await U.confirm('이 사진을 삭제할까요?', '삭제', true))) return;
+        // 사진 파일까지 지워지므로, 홈 슬라이드에 쓰는 사진이면 슬라이드에서 먼저 뺌
+        var url = list.filter(function (x) { return String(x.id) === id; })[0].url;
+        var home = (await App.api.content.getAll()).home || {}, inSlides = (home.slides || []).indexOf(url) >= 0;
+        if (!(await U.confirm(inSlides ? '홈 슬라이드에도 나오는 사진이에요.\n삭제하면 홈 슬라이드에서도 빠져요. 삭제할까요?' : '이 사진을 삭제할까요?', '삭제', true))) return;
+        if (inSlides) {
+          home.slides = home.slides.filter(function (u) { return u !== url; });
+          await App.api.content.set('home', home);
+          App.content = await App.api.content.getAll();
+        }
         await App.api.photos.remove(id); card.remove(); U.toast('삭제했어요.');
       });
       card.querySelector('[data-view]').onclick = function () { var p = list.filter(function (x) { return String(x.id) === id; })[0]; U.lightbox([p.url], 0); };
@@ -613,7 +621,7 @@
       { k: 'heroImage', t: 'image', label: '메인 그래픽 이미지' },
       { k: 'principles', t: 'list', label: '세 가지 방향', item: [{ k: 'en', t: 'text', label: '영문 제목' }, { k: 'ko', t: 'text', label: '한글 소제목' }, { k: 'text', t: 'textarea', label: '내용' }, { k: 'verse', t: 'text', label: '말씀' }] },
       { k: 'place', t: 'group', label: '예배 장소 소개 (갈색 띠)', fields: [{ k: 'label', t: 'text', label: '윗줄' }, { k: 'name', t: 'text', label: '장소 이름' }, { k: 'desc', t: 'textarea', label: '설명' }, { k: 'address', t: 'text', label: '주소' }, { k: 'linkLabel', t: 'text', label: '버튼 글자' }, { k: 'linkUrl', t: 'text', label: '버튼 링크' }] },
-      { k: 'slides', t: 'images', label: '슬라이드 사진' },
+      { k: 'slides', t: 'images', label: '슬라이드 사진', hint: '5~10장이 보기 좋아요. "새 사진 올리기"로 올린 사진은 슬라이드에만 나오고 갤러리에는 안 나와요.' },
       { k: 'waysTitle', t: 'text', label: '"함께하는 방법" 제목' }
     ] },
     about: { label: '우리는 인투처치입니다', fields: [
@@ -649,6 +657,50 @@
     ] }
   };
 
+  // 갤러리에서 슬라이드 사진 고르기: 지금 목록(used)을 받아 고친 목록을 돌려줌 (취소하면 null)
+  // 사진 위 숫자는 슬라이드에 나오는 순서. 갤러리에 없는 사진은 그대로 둠
+  async function pickFromGallery(used) {
+    var list = await App.api.photos.list(), sel = used.slice(), tags = [];
+    if (!list.length) { U.toast('갤러리에 사진이 없어요. 관리자 → 갤러리에서 먼저 올려 주세요.', 'error'); return null; }
+    list.forEach(function (p) { if (p.tag && tags.indexOf(p.tag) < 0) tags.push(p.tag); });
+    return U.modal({
+      title: '갤러리에서 고르기', wide: true,
+      html: '<div class="pick-scroll">' +
+          (tags.length > 1 ? '<div class="chips">' + [''].concat(tags).map(function (t, i) { return '<button type="button" class="chip-btn' + (i ? '' : ' on') + '" data-ptag="' + esc(t) + '">' + esc(t || '전체') + '</button>'; }).join('') + '</div>' : '') +
+          '<div class="pick-grid">' + list.map(function (p, i) {
+            return '<button type="button" class="pick" data-pick="' + i + '" aria-label="' + esc(p.caption || (i + 1) + '번째 사진') + '"><img src="' + esc(p.thumb_url || p.url) + '" alt="" loading="lazy"><i></i></button>';
+          }).join('') + '</div></div>' +
+        '<div class="pick-foot"><span data-pcount aria-live="polite"></span><button type="button" class="btn btn-ghost" data-close>취소</button><button type="button" class="btn btn-primary" data-ok>적용</button></div>',
+      onMount: function (root, close) {
+        root.classList.add('modal-pick');
+        var items = U.$$('[data-pick]', root);
+        function mark() {
+          items.forEach(function (b) {
+            var n = sel.indexOf(list[+b.dataset.pick].url);
+            b.classList.toggle('on', n >= 0); b.setAttribute('aria-pressed', String(n >= 0));
+            b.querySelector('i').textContent = n >= 0 ? n + 1 : '';
+          });
+          root.querySelector('[data-pcount]').textContent = '슬라이드 ' + sel.length + '장';
+        }
+        items.forEach(function (b) {
+          b.onclick = function () {
+            var u = list[+b.dataset.pick].url;
+            if (sel.indexOf(u) >= 0) sel = sel.filter(function (x) { return x !== u; }); else sel.push(u);
+            mark();
+          };
+        });
+        U.$$('[data-ptag]', root).forEach(function (c) {
+          c.onclick = function () {
+            U.$$('[data-ptag]', root).forEach(function (x) { x.classList.toggle('on', x === c); });
+            items.forEach(function (b) { b.hidden = !!c.dataset.ptag && list[+b.dataset.pick].tag !== c.dataset.ptag; });
+          };
+        });
+        root.querySelector('[data-ok]').onclick = function () { close(sel); };
+        mark();
+      }
+    });
+  }
+
   function getPath(o, path) { return path.split('.').reduce(function (a, k) { return a == null ? a : a[k]; }, o); }
   function setPath(o, path, v) { var ks = path.split('.'), last = ks.pop(); var t = ks.reduce(function (a, k) { return a[k]; }, o); t[last] = v; }
 
@@ -675,9 +727,10 @@
             return '<div class="para-row"><textarea rows="3" data-path="' + path + '.' + i + '">' + esc(p) + '</textarea><div class="li-tools">' + listTools(path, i, (val || []).length) + '</div></div>';
           }).join('') + '<button type="button" class="btn btn-sm btn-ghost" data-add="' + path + '" data-kind="str">' + icon('plus') + '문단 추가</button></div>';
         case 'image': return '<div class="field"><span>' + f.label + '</span><div class="img-field" data-img="' + path + '"></div></div>';
-        case 'images': return '<div class="field"><span>' + f.label + ' <small class="muted">(' + (val || []).length + '장)</small></span><div class="img-list">' + (val || []).map(function (u, i) {
+        case 'images': return '<div class="field"><span>' + f.label + ' <small class="muted">(' + (val || []).length + '장)</small></span>' + (f.hint ? '<small class="muted">' + f.hint + '</small>' : '') + '<div class="img-list">' + (val || []).map(function (u, i) {
             return '<div class="il"><img src="' + esc(u) + '" alt=""><div class="il-tools">' + listTools(path, i, val.length) + '</div></div>';
-          }).join('') + '<button type="button" class="il-add" data-addimg="' + path + '">' + icon('plus') + '<span>사진 추가</span></button></div></div>';
+          }).join('') + '<button type="button" class="il-add" data-pickimg="' + path + '">' + icon('image') + '<span>갤러리에서 고르기</span></button>' +
+            '<button type="button" class="il-add" data-addimg="' + path + '">' + icon('plus') + '<span>새 사진 올리기</span></button></div></div>';
         case 'group': return '<fieldset class="group"><legend>' + f.label + '</legend>' + f.fields.map(function (sf) { return fieldHTML(sf, path + '.' + sf.k, (val || {})[sf.k]); }).join('') + '</fieldset>';
         case 'list': return '<fieldset class="group"><legend>' + f.label + '</legend>' + (val || []).map(function (it, i) {
             return '<div class="list-item"><div class="li-head"><b>' + (i + 1) + '</b><div class="li-tools">' + listTools(path, i, val.length) + '</div></div>' + f.item.map(function (sf) { return fieldHTML(sf, path + '.' + i + '.' + sf.k, it[sf.k]); }).join('') + '</div>';
@@ -708,6 +761,14 @@
           var arr = getPath(draft, b.dataset.addimg) || []; rs.forEach(function (r) { arr.push(r.url); });
           setPath(draft, b.dataset.addimg, arr); dirty = true; draw();
         };
+      });
+      U.$$('[data-pickimg]', root).forEach(function (b) {
+        b.onclick = guard(async function () {
+          var before = getPath(draft, b.dataset.pickimg) || [], after = await pickFromGallery(before);
+          if (!after || !ctx.alive() || after.join('\n') === before.join('\n')) return;
+          setPath(draft, b.dataset.pickimg, after); dirty = true; draw();
+          U.toast('골랐어요. 저장을 눌러야 앱에 반영돼요.');
+        });
       });
       U.$$('[data-add]', root).forEach(function (b) {
         b.onclick = function () { var arr = getPath(draft, b.dataset.add) || []; arr.push(b.dataset.kind === 'str' ? '' : {}); setPath(draft, b.dataset.add, arr); dirty = true; draw(); };
