@@ -366,7 +366,7 @@
               var tb = await U.resizeImage(files[i], 520, 0.74);
               thumb = await App.api.storage.upload(tb, opts.folder);
             }
-            out.push({ url: url, thumb_url: thumb, name: files[i].name });
+            out.push({ url: url, thumb_url: thumb, name: files[i].name, taken_on: await U.photoDate(files[i]) });
           } catch (e) { U.toast(U.errMsg(e), 'error'); }
         }
         U.busy(opts.btn, false);

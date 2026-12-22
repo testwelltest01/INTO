@@ -49,7 +49,7 @@ window.createSupabaseApi = function (DEFAULTS, cfg) {
     weekly_questions: ['week_of', 'title', 'body', 'scripture', 'image_url', 'published', 'allow_anonymous', 'closed',
       'sermon_title', 'preacher', 'scripture_text', 'questions', 'application', 'prayer', 'attachment_url', 'attachment_name', 'publish_at'],
     inquiries: ['name', 'phone', 'email', 'kind', 'preferred_date', 'message'],
-    photos: ['url', 'thumb_url', 'caption', 'tag', 'sort'],
+    photos: ['url', 'thumb_url', 'caption', 'tag', 'sort', 'taken_on'],
     scores: ['title', 'artist', 'song_key', 'memo', 'worship_date', 'sort_order', 'file_path', 'file_name', 'file_size', 'page_count', 'pages', 'youtube_url'],
     setlists: ['worship_date', 'title', 'memo', 'items'],
     popups: ['title', 'body', 'image_url', 'link_url', 'show_popup', 'starts_at', 'ends_at']
@@ -276,7 +276,7 @@ window.createSupabaseApi = function (DEFAULTS, cfg) {
         o.sort = ((top[0] && top[0].sort) || 0) + 1;
         return ok(await sb.from('photos').insert(pick(o, FIELDS.photos)).select().single());
       },
-      update: async function (id, o) { return ok(await sb.from('photos').update(pick(o, ['caption', 'tag', 'sort'])).eq('id', id).select().single()); },
+      update: async function (id, o) { return ok(await sb.from('photos').update(pick(o, ['caption', 'tag', 'sort', 'taken_on'])).eq('id', id).select().single()); },
       // ids: 앞에서부터의 순서. 그 사이 지워진 사진은 건너뛰고, 새로 올라온 사진은 맨 앞에 둠
       reorder: async function (ids) {
         var rows = ok(await sb.from('photos').select('id,url,sort').order('sort', { ascending: false }).order('created_at', { ascending: false }));

@@ -216,17 +216,18 @@
     var tags = [];
     list.forEach(function (p) { if (p.tag && tags.indexOf(p.tag) < 0) tags.push(p.tag); });
     var cur = ctx.query.tag || '';
+    function note(p) { return [p.taken_on && U.fmtDate(p.taken_on), p.caption].filter(Boolean).join(' · '); }
     function draw() {
       var shown = list.filter(function (p) { return !cur || p.tag === cur; });
       ctx.el.innerHTML = App.pageHead('갤러리', '함께한 시간들') +
         '<section class="container">' +
           (tags.length > 1 ? '<div class="chips">' + ['<button class="chip-btn' + (!cur ? ' on' : '') + '" data-tag="">전체</button>'].concat(tags.map(function (t) { return '<button class="chip-btn' + (cur === t ? ' on' : '') + '" data-tag="' + esc(t) + '">' + esc(t) + '</button>'; })).join('') + '</div>' : '') +
           (shown.length ? '<div class="photo-grid big">' + shown.map(function (p, i) {
-            return '<button class="ph" data-i="' + i + '"><img src="' + esc(p.thumb_url || p.url) + '" alt="' + esc(p.caption || '') + '" loading="lazy">' + (p.caption ? '<span class="ph-cap">' + esc(p.caption) + '</span>' : '') + '</button>';
+            return '<button class="ph" data-i="' + i + '"><img src="' + esc(p.thumb_url || p.url) + '" alt="' + esc(p.caption || '') + '" loading="lazy">' + (p.caption || p.taken_on ? '<span class="ph-cap">' + esc(p.caption || '') + (p.taken_on ? '<small>' + U.fmtDate(p.taken_on) + '</small>' : '') + '</span>' : '') + '</button>';
           }).join('') + '</div>' : '<div class="empty">사진이 없어요.</div>') +
         '</section>';
       U.$$('[data-tag]', ctx.el).forEach(function (b) { b.onclick = function () { cur = b.dataset.tag; draw(); }; });
-      U.$$('[data-i]', ctx.el).forEach(function (b) { b.onclick = function () { U.lightbox(shown.map(function (p) { return p.url; }), +b.dataset.i); }; });
+      U.$$('[data-i]', ctx.el).forEach(function (b) { b.onclick = function () { U.lightbox(shown.map(function (p) { return p.url; }), +b.dataset.i, shown.map(note)); }; });
     }
     draw();
 
@@ -236,7 +237,7 @@
     history.replaceState(null, '', '#/gallery'); // 다른 화면에 갔다 돌아왔을 때 또 열리지 않게
     if (at >= 0) {
       ctx.el.querySelector('[data-i="' + at + '"]').scrollIntoView({ block: 'center', behavior: 'instant' });
-      U.lightbox(urls, at);
+      U.lightbox(urls, at, list.map(note));
     } else if ((C().home.slides || []).indexOf(want) >= 0) U.lightbox([want], 0); // 슬라이드에만 있는 사진
   }, { title: '갤러리' });
 
