@@ -172,6 +172,20 @@
   function runs(key) { try { return JSON.parse(localStorage.getItem(key)) || []; } catch (e) { return []; } }
   function saveRuns(key, list) { try { list.length ? localStorage.setItem(key, JSON.stringify(list.slice(-200))) : localStorage.removeItem(key); } catch (e) { } }
 
+  // 주소가 #/game?fps=1 일 때만: 이 기기에서 화면이 얼마나 고르게 나오는지 적어 줌 (버벅일 때 까닭을 찾는 용도)
+  function fps(el) {
+    var list = [], work = 0, at = 0, me = document.querySelector('script[src*="js/game.js"]'), gpu = '';
+    try { var gl = document.createElement('canvas').getContext('webgl'), ex = gl && gl.getExtension('WEBGL_debug_renderer_info'); gpu = gl ? gl.getParameter(ex ? ex.UNMASKED_RENDERER_WEBGL : gl.RENDERER) : '없음'; } catch (e) { }
+    el.style.cssText = 'white-space:pre-line;color:var(--ink)'; el.textContent = '달리기 시작하면 2초마다 측정값이 나와요.';
+    return function (gap, ms) {
+      if (gap > 0) { list.push(gap); work = Math.max(work, ms); at += gap; }
+      if (at < 2000) return;
+      var a = list.slice().sort(function (x, y) { return x - y; }), mid = a[a.length >> 1], late = a.filter(function (x) { return x > mid * 1.5; }).length, cv = document.querySelector('.dino canvas');
+      el.textContent = '측정 (버전 ' + (me ? me.src.split('v=')[1] : '?') + ')\n1초에 ' + Math.round(list.length / at * 1000) + '장 · 보통 간격 ' + mid.toFixed(1) + 'ms · 가장 긴 간격 ' + a[a.length - 1].toFixed(0) + 'ms\n늦은 화면 ' + late + '/' + a.length + ' · 그리는 시간 최대 ' + work.toFixed(1) + 'ms\n화면 배율 ' + window.devicePixelRatio + ' · 그림 ' + (cv ? cv.width + '×' + cv.height : '') + '\n그래픽: ' + gpu;
+      list = []; work = at = 0;
+    };
+  }
+
   App.route('/game', async function (ctx) {
     var touch = window.matchMedia('(pointer: coarse)').matches;
     ctx.el.innerHTML = App.pageHead('공룡 점프', '선인장과 새를 피해 달리며 동전을 모아 보세요.') +
@@ -184,29 +198,31 @@
         '<div data-board></div>' +
       '</section>';
     var stage = ctx.el.querySelector('[data-stage]'), cv = stage.querySelector('canvas'), msg = stage.querySelector('.dino-msg'), pad = ctx.el.querySelector('[data-pad]'), bag = ctx.el.querySelector('[data-bag]'), bagKey = '';
-    var c = cv.getContext('2d'), art = {}, k = 1, ink = getComputedStyle(document.documentElement).getPropertyValue('--ink').trim() || '#423B36', paper = getComputedStyle(document.documentElement).getPropertyValue('--paper').trim() || '#F3F1EC';
-    var g = DinoEngine(), mode = 'ready', best = get(BEST), frame = 0, last = 0, lock = 0, mine = 0, purse = null, skin = null, sending = null;
+    var c = cv.getContext('2d', { alpha: false }), art = {}, k = 1, ink = getComputedStyle(document.documentElement).getPropertyValue('--ink').trim() || '#423B36', paper = getComputedStyle(document.documentElement).getPropertyValue('--paper').trim() || '#F3F1EC';
+    var g = DinoEngine(), mode = 'ready', best = get(BEST), frame = 0, last = 0, lock = 0, mine = 0, purse = null, skin = null, sending = null, meter = ctx.query.fps ? fps(ctx.el.querySelector('.dino-help')) : null;
     try { skin = App.isMember() && Animals.get(localStorage.getItem(SKIN + uid())) ? localStorage.getItem(SKIN + uid()) : null; } catch (e) { }
 
     /* 그리기 */
     // 그림은 z 배 크기로 한 번만 만들어 둠. 매번 점을 새로 찍으면 느리고, 움직일 때 가장자리가 지글거림
+    // 둘레에 빈 점 하나를 둠: 그래야 점과 점 사이에 놓일 때 가장자리가 고르게 걸쳐서 부드럽게 흐름
     function bake(name, z) {
       var rows = ART[name], cv = document.createElement('canvas'), x = cv.getContext('2d'), at = function (n) { return Math.round(n * 2 * z); };
-      cv.width = at(rows[0].length); cv.height = at(rows.length);
-      rows.forEach(function (r, j) { for (var i = 0; i < r.length; i++) if (r[i] !== '.') { x.fillStyle = COLOR[r[i]] || ink; x.fillRect(at(i), at(j), at(i + 1) - at(i), at(j + 1) - at(j)); } });
+      cv.width = at(rows[0].length) + 2; cv.height = at(rows.length) + 2;
+      rows.forEach(function (r, j) { for (var i = 0; i < r.length; i++) if (r[i] !== '.') { x.fillStyle = COLOR[r[i]] || ink; x.fillRect(1 + at(i), 1 + at(j), at(i + 1) - at(i), at(j + 1) - at(j)); } });
       return cv;
     }
-    function snap(n) { return Math.round(n * k) / k; }  // 화면의 점에 맞춤
-    function put_art(name, x, y, alpha) {
+    function snap(n) { return Math.round(n * k) / k; }  // 화면의 점에 맞춤 (서 있는 것만. 흘러가는 것을 맞추면 8점, 8점, 9점씩 움직여 떨려 보임)
+    function flow(name, x, y, alpha) {
       var s = art[name] || (art[name] = bake(name, k)), old = c.globalAlpha;
       if (alpha != null) c.globalAlpha = old * alpha;
-      c.drawImage(s, snap(x), snap(y), s.width / k, s.height / k); c.globalAlpha = old;
+      c.drawImage(s, x - 1 / k, snap(y) - 1 / k, s.width / k, s.height / k); c.globalAlpha = old;
     }
+    function put_art(name, x, y, alpha) { flow(name, snap(x), y, alpha); }
     // 왼쪽 아래가 (0, 0) 인 자리에 공룡이나 동물
-    function face(x, id, pose) { if (id) return Animals.draw(x, id, pose); if (x === c) return put_art(pose, 0, -40); var s = bake(pose, 3); x.drawImage(s, 0, -40, s.width / 3, s.height / 3); }
+    function face(x, id, pose) { if (id) return Animals.draw(x, id, pose); if (x === c) return put_art(pose, 0, -40); var s = bake(pose, 3); x.drawImage(s, -1 / 3, -40 - 1 / 3, s.width / 3, s.height / 3); }
     function drawShop(x, floor) {
       var i, top = floor - 58;
-      c.save(); c.translate(snap(x), 0); c.fillStyle = paper; c.fillRect(0, top + 12, 72, 46); c.strokeStyle = ink; c.lineWidth = 2; c.strokeRect(1, top + 12, 70, 45);
+      c.save(); c.translate(x, 0); c.fillStyle = paper; c.fillRect(0, top + 12, 72, 46); c.strokeStyle = ink; c.lineWidth = 2; c.strokeRect(1, top + 12, 70, 45);
       for (i = 0; i < 9; i++) { c.fillStyle = i % 2 ? paper : COLOR.R; c.fillRect(i * 8.5 - 2, top, 8.5, 14); } c.strokeRect(-2, top, 76.5, 14);
       c.fillStyle = ink; c.fillRect(46, floor - 28, 16, 28); c.strokeRect(9, floor - 32, 28, 17); put_art('coin', 16, floor - 30);
       c.fillStyle = ink; c.font = '700 13px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'bottom'; c.fillText('상점', 36, top - 4); c.restore();
@@ -214,7 +230,7 @@
     function drawDino(floor) {
       var y = floor - g.y, fly = g.fly > 0;
       if (g.safe > 0) c.globalAlpha = 0.65 + 0.25 * Math.cos(g.time * 9);   // 부딪힌 뒤 잠깐 은은하게 흐려짐
-      c.save(); c.translate(X, snap(y + 1)); if (g.small) c.scale(SMALL, SMALL);
+      c.save(); c.translate(snap(X), g.y ? y + 1 : snap(y + 1)); if (g.small) c.scale(SMALL, SMALL);
       if (fly) { c.translate(20, -20); c.rotate(0.22); c.translate(-20, 20); put_art('flame' + Math.floor(g.time * 10) % 2, -8, -18); }
       var pose = fly || mode !== 'run' || g.y > 0 ? 'stand' : Math.floor(g.time * 12) % 2 ? 'run1' : 'run2';   // 빨라져도 다리가 어지럽게 깜빡이지 않게
       face(c, skin, pose);
@@ -231,18 +247,19 @@
     function num(n) { return ('0000' + n).slice(-5); }
     function draw() {
       var floor = H - GROUND, i, x;
-      c.setTransform(k, 0, 0, k, 0, 0); c.clearRect(0, 0, W, H); c.fillStyle = ink;
-      for (i = 0; i < 3; i++) { x = ((i * 230 + 90 - g.dist * 0.12) % 690 + 690) % 690 - 60; put_art('cloud', x, [40, 66, 28][i], 0.16); }
+      c.setTransform(k, 0, 0, k, 0, 0); c.imageSmoothingEnabled = true; c.fillStyle = paper; c.fillRect(0, 0, W, H); c.fillStyle = ink;
+      for (i = 0; i < 3; i++) { x = ((i * 230 + 90 - g.dist * 0.12) % 690 + 690) % 690 - 60; flow('cloud', x, [40, 66, 28][i], 0.16); }
       c.fillRect(0, floor, W, 1.5);
-      var from = Math.floor(g.dist / 26);
-      for (i = from; i < from + 20; i++) { var s = (i * 7919) % 97; c.globalAlpha = 0.45; c.fillRect(snap(i * 26 - g.dist + s % 20), floor + 5 + s % 13, 3 + s % 7, 1.5); }
+      // 땅의 줄무늬. 한 화면에 움직이는 거리보다 길어야 이어져 흐르는 것처럼 보임 (짧으면 건너뛰며 깜빡임)
+      c.globalAlpha = 0.28;
+      for (i = Math.floor(g.dist / 90) - 1; i * 90 < g.dist + W; i++) { var s = (i * 7919 % 97 + 97) % 97; c.fillRect(i * 90 - g.dist + s % 40, snap(floor + 6 + s % 3 * 5), 28 + s % 23, 1.5); }
       c.globalAlpha = 1;
       if (g.shop) { drawShop(g.shop.x, floor); c.fillStyle = ink; }
       g.obs.forEach(function (o) {
-        if (o.kind === 'bird') return put_art(Math.floor(g.time * 5) % 2 ? 'bird1' : 'bird2', o.x, floor - o.y - o.h);
-        for (var j = 0; j < o.n; j++) put_art(o.kind, o.x + j * o.w / o.n, floor - o.h + 1);
+        if (o.kind === 'bird') return flow(Math.floor(g.time * 5) % 2 ? 'bird1' : 'bird2', o.x, floor - o.y - o.h);
+        for (var j = 0; j < o.n; j++) flow(o.kind, o.x + j * o.w / o.n, floor - o.h + 1);
       });
-      g.coins.forEach(function (n) { put_art('coin', n.x - 7, floor - n.y - 7, n.got ? Math.max(0, 1 - n.got / 0.3) : 1); });
+      g.coins.forEach(function (n) { flow('coin', n.x - 7, floor - n.y - 7, n.got ? Math.max(0, 1 - n.got / 0.3) : 1); });
       c.fillStyle = ink; drawDino(floor); c.fillStyle = ink; drawBag();
       c.font = '600 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace'; c.textAlign = 'right'; c.textBaseline = 'top';
       var blink = mode === 'run' && g.score >= 100 && g.score % 100 < 8 && Math.floor(g.time * 6) % 2; // 100점마다 깜빡
@@ -257,12 +274,24 @@
     function say(title, sub) { msg.innerHTML = title ? '<b>' + esc(title) + '</b>' + (sub ? '<span>' + esc(sub) + '</span>' : '') : ''; }
 
     /* 진행 */
+    // 화면이 바뀌는 간격(초)을 최근 화면들에서 알아내어 그 배수로 맞춤. 시계가 조금씩 흔들려도 화면마다 같은 거리를 움직임
+    var gaps = [], debt = 0;
+    function even(s) {
+      gaps.push(s); if (gaps.length > 15) gaps.shift();
+      var mid = gaps.slice().sort(function (a, b) { return a - b; })[gaps.length >> 1], near = gaps.filter(function (x) { return Math.abs(x - mid) < mid * 0.3; });
+      var gap = near.reduce(function (a, b) { return a + b; }, 0) / near.length, n = Math.round(s / gap);
+      if (gaps.length < 5 || !n || Math.abs(s - n * gap) > gap * 0.35) return s;
+      debt += s - n * gap; var pay = debt * 0.05; debt -= pay;  // 어긋난 만큼은 조금씩 갚아서 실제 시간과 벌어지지 않게
+      return n * gap + pay;
+    }
     function loop(t) {
       if (mode !== 'run') return;
       // 지난 시간을 남김없이 나눠 씀. 남겨 두면 화면마다 움직이는 거리가 들쭉날쭉해서 버벅여 보임
-      var s = Math.max(0, Math.min(0.1, (t - last) / 1000)), n = Math.max(1, Math.round(s / STEP)), i; last = t;
+      var s = Math.max(0, Math.min(0.1, (t - last) / 1000)), n, i, t0 = meter && performance.now(), real = t - last; last = t;
+      if (s) { s = even(s); n = Math.max(1, Math.round(s / STEP)); }
       for (i = 0; s && i < n && !g.over && !g.open; i++) g.step(s / n);
       draw();
+      if (meter) meter(real, performance.now() - t0);
       if (g.open) return openShop();
       if (g.over) return finish();
       frame = requestAnimationFrame(loop);
@@ -290,7 +319,7 @@
         }
       }).then(function () { if (mode !== 'shop') return; g.leave(); run(); });
     }
-    function run() { mode = 'run'; say(''); pad.textContent = '점프'; last = performance.now(); frame = requestAnimationFrame(loop); }
+    function run() { mode = 'run'; say(''); pad.textContent = '점프'; last = performance.now(); gaps = []; debt = 0; frame = requestAnimationFrame(loop); }
     function press() {
       if (mode === 'run') return g.jump();
       if (mode === 'shop') return;
