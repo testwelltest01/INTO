@@ -403,6 +403,8 @@
   }
 
   // 앱 화면 확대 고정: 두 손가락 확대·두 번 탭 확대·입력칸 자동 확대 방지
+  // 같은 자리를 빠르게 여러 번 눌러 쓰는 단추 (달 넘기기, 숫자 +/-, 확대, 순서 바꾸기, 사진 넘기기, 게임 상점)
+  var REPEAT = '[data-go="1"], [data-go="-1"], [data-step], [data-prev], [data-next], [data-zoom], [data-vz], [data-vn], [data-mv], [data-qmv], [data-buy], .lb-prev, .lb-next';
   App.lockZoom = function () {
     var mobile = (window.Install && Install.env.mobile) || ('ontouchstart' in window);
     if (!mobile) return; // PC 브라우저의 Ctrl+휠 확대는 그대로 둠 (접근성)
@@ -411,11 +413,13 @@
       document.addEventListener(t, function (e) { e.preventDefault(); }, { passive: false });
     });
     document.addEventListener('touchmove', function (e) { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false });
-    var last = 0;
+    // 같은 자리를 두 번 누른 것만 버림(확대, 저장 두 번 되는 것 방지). 다른 자리를 이어 누른 것과 REPEAT 는 그대로 받음
+    var last = 0, x = 0, y = 0;
     document.addEventListener('touchend', function (e) {
-      var now = Date.now();
-      if (now - last < 300 && !e.target.closest('input, textarea, select, [contenteditable]')) e.preventDefault();
-      last = now;
+      var now = Date.now(), p = e.changedTouches[0], t = e.target, far = t.closest('button, a, label') ? 24 : 50;
+      var same = now - last < 300 && Math.abs(p.clientX - x) < far && Math.abs(p.clientY - y) < far;
+      if (same && !t.closest('input, textarea, select, [contenteditable], ' + REPEAT)) e.preventDefault();
+      last = now; x = p.clientX; y = p.clientY;
     }, { passive: false });
   };
 

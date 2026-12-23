@@ -4,8 +4,8 @@
  *  - Supabase API 요청은 캐시하지 않음 (항상 최신 데이터)
  *  파일을 수정해 배포할 때는 VERSION 과 V(그리고 index.html 의 ?v= 숫자)를 함께 올려 주세요.
  */
-var VERSION = 'into-v30';
-var V = '?v=30'; // index.html 의 ?v= 값과 같게 맞춰 주세요
+var VERSION = 'into-v31';
+var V = '?v=31'; // index.html 의 ?v= 값과 같게 맞춰 주세요
 var SHELL = [
   './', './index.html', './config.js' + V, './css/app.css' + V,
   './js/util.js' + V, './js/seed.js' + V, './js/api-demo.js' + V, './js/api-supabase.js' + V,

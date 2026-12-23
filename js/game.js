@@ -12,7 +12,7 @@
   /* ---------- 게임 계산 ---------- */
   // 거리는 화면 크기와 상관없는 단위. 어떤 기기에서도 장애물이 보이는 거리와 빠르기가 같음
   var W = 460, H = 200, GROUND = 24, X = 30;
-  var STEP = 1 / 120;                       // 화면 주사율(60·120Hz)과 상관없이 같은 간격으로 계산
+  var STEP = 1 / 120;                       // 계산하는 간격(초). 화면에서는 한 화면의 시간에 딱 맞게 조금 늘이거나 줄여 씀
   var START = 270, MAX = 660, ACCEL = 3.2;  // 초당 거리, 빨라지는 정도
   var GRAVITY = 2600, JUMP = 720, CUT = 420, MIN_H = 40;
   var MAX_SCORE = 99999;
@@ -58,14 +58,14 @@
       // 높은 동전: 장애물 사이가 넉넉할 때만. 한 번 더 뛰거나 자석이 있어야 닿음
       else if (next > o.w + g.speed * 1.3) for (i = -1; i <= 1; i++) g.coins.push({ x: o.x + (o.w + next) / 2 + i * 24, y: 112 - i * i * 4, v: 0 });
     }
-    function moveCoins(v) {
+    function moveCoins(v, dt) {
       var cx = X + 20, cy = g.y + 20;
       g.coins.forEach(function (n) {
-        if (n.got) { n.got += STEP; n.y += 90 * STEP; return; }
-        n.x -= (v + n.v) * STEP;
+        if (n.got) { n.got += dt; n.y += 90 * dt; return; }
+        n.x -= (v + n.v) * dt;
         var dx = cx - n.x, dy = cy - n.y, d = Math.sqrt(dx * dx + dy * dy);
-        if (g.magnet && d < 150 && d > 1) { n.x += dx / d * 520 * STEP; n.y += dy / d * 520 * STEP; }
-        if (Math.abs(dx) < 17 + COIN_R && Math.abs(dy) < 21 + COIN_R) { n.got = STEP; g.money += g.twice ? 2 : 1; }
+        if (g.magnet && d < 150 && d > 1) { n.x += dx / d * 520 * dt; n.y += dy / d * 520 * dt; }
+        if (Math.abs(dx) < 17 + COIN_R && Math.abs(dy) < 21 + COIN_R) { n.got = dt; g.money += g.twice ? 2 : 1; }
       });
       g.coins = g.coins.filter(function (n) { return n.x > -20 && !(n.got > 0.3); });
     }
@@ -82,31 +82,32 @@
     };
     g.release = function () { let_go = true; };       // 짧게 누르면 낮게 뜀
     g.drop = function () { if (g.y > 0) fast = true; }; // 아래 화살표: 빨리 내려오기
-    g.step = function () {
+    g.step = function (dt) {
+      dt = dt || STEP;
       if (g.over || g.open) return;
-      g.time += STEP; want -= STEP; g.safe = Math.max(0, g.safe - STEP);
-      g.speed = Math.min(MAX, g.speed + ACCEL * STEP);
+      g.time += dt; want -= dt; g.safe = Math.max(0, g.safe - dt);
+      g.speed = Math.min(MAX, g.speed + ACCEL * dt);
       var v = g.speed * (g.fly > 0 ? 2 : 1);
-      g.dist += v * STEP; g.score = Math.min(MAX_SCORE, Math.floor(g.dist * 0.034));
+      g.dist += v * dt; g.score = Math.min(MAX_SCORE, Math.floor(g.dist * 0.034));
       if (g.fly > 0) {
-        g.fly -= v * STEP; g.y += (FLY_Y - g.y) * 6 * STEP; g.vy = 0;
+        g.fly -= v * dt; g.y += (FLY_Y - g.y) * 6 * dt; g.vy = 0;
         if (g.fly <= 0) { g.fly = 0; g.safe = SAFE; } // 내려앉는 동안은 부딪히지 않음
       } else if (g.y > 0) {
         if (let_go && g.y >= MIN_H && g.vy > CUT) g.vy = CUT;
-        g.vy -= GRAVITY * (fast ? 3 : 1) * STEP; g.y += g.vy * STEP;
+        var pull = GRAVITY * (fast ? 3 : 1) * dt; g.y += (g.vy - pull / 2) * dt; g.vy -= pull; // 걸음 길이가 달라도 뛰는 높이는 같음
         if (g.y <= 0) { g.y = 0; g.vy = 0; fast = false; if (want > 0) g.jump(); } // 내려오기 직전에 누른 것도 받아 줌
       }
       if (!coming && g.score >= shopAt) coming = true;
-      if (!coming) { next -= v * STEP; if (next <= 0) spawn(); }
+      if (!coming) { next -= v * dt; if (next <= 0) spawn(); }
       g.obs.forEach(function (o) {
-        o.x -= (v + o.v) * STEP;
+        o.x -= (v + o.v) * dt;
         if (g.over || g.fly > 0 || g.safe > 0 || !hit(o)) return;
         if (g.shield) { g.shield--; g.safe = SAFE; } else g.over = true;
       });
       if (g.obs.length && g.obs[0].x + g.obs[0].w < -10) g.obs.shift();
-      moveCoins(v);
+      moveCoins(v, dt);
       // 상점: 남은 장애물이 다 지나가면 가게가 다가오고, 땅에 서서 가게 앞에 닿으면 열림
-      if (g.shop) { g.shop.x -= v * STEP; if (g.shop.x < -120) g.shop = null; }
+      if (g.shop) { g.shop.x -= v * dt; if (g.shop.x < -120) g.shop = null; }
       if (coming && !g.over) {
         if (!g.shop && !g.obs.length && g.fly <= 0) g.shop = { x: W + 10 };
         if (g.shop && g.shop.x <= X + 50 && g.y === 0) { g.open = true; g.bought = {}; ITEMS.forEach(function (i) { if (i.until) g[i.id] = false; }); }
@@ -151,7 +152,7 @@
   };
   // 색이 있는 그림: 글자마다 색 하나
   var COLOR = { G: '#C28E2C', D: '#8F6414', R: '#B5413A', W: '#FFFFFF', P: '#C2577A', S: '#3D6E9E', O: '#D9772E' };
-  var COIN = [['..GGG..', '.GGGGG.', 'GGGDGGG', 'GGGDGGG', 'GGGDGGG', '.GGGGG.', '..GGG..'], ['...G...', '..GGG..', '..GDG..', '..GDG..', '..GDG..', '..GGG..', '...G...']];
+  var COIN = ['..GGG..', '.GGGGG.', 'GGGDGGG', 'GGGDGGG', 'GGGDGGG', '.GGGGG.', '..GGG..'];
   var HATS = [
     ['...RRRRR...', '..RRRRRRR..', 'WWRRRRRRRR.', 'WW.RRRRRRR.', '..WWWWWWWWW'],
     ['..G..G..G..', '..GG.G.GG..', '..GGGGGGG..', '..GRGGGRG..'],
@@ -159,11 +160,7 @@
   ];
   var FLAME = [['..OO', 'GOOO', '.GOO', '..OO'], ['.OOO', '..GO', 'GOOO', '..OO']];
   var CLOUD = ['........####..........', '......########..##....', '...##############.###.', '.####################.', '######################'];
-  function path(rows) {
-    var p = new Path2D();
-    rows.forEach(function (r, y) { r.replace(/#+/g, function (m, x) { p.rect(x * 2, y * 2, m.length * 2, 2); return m; }); });
-    return p;
-  }
+  var ART = Object.assign({ cloud: CLOUD, coin: COIN, hat1: HATS[0], hat2: HATS[1], hat3: HATS[2], flame0: FLAME[0], flame1: FLAME[1] }, SPRITE);
 
   /* ---------- 화면 ---------- */
   function uid() { return (App.session && App.session.user && App.session.user.id) || 'guest'; }
@@ -188,34 +185,40 @@
       '</section>';
     var stage = ctx.el.querySelector('[data-stage]'), cv = stage.querySelector('canvas'), msg = stage.querySelector('.dino-msg'), pad = ctx.el.querySelector('[data-pad]'), bag = ctx.el.querySelector('[data-bag]'), bagKey = '';
     var c = cv.getContext('2d'), art = {}, k = 1, ink = getComputedStyle(document.documentElement).getPropertyValue('--ink').trim() || '#423B36', paper = getComputedStyle(document.documentElement).getPropertyValue('--paper').trim() || '#F3F1EC';
-    Object.keys(SPRITE).forEach(function (n) { art[n] = path(SPRITE[n]); }); art.cloud = path(CLOUD);
-    var g = DinoEngine(), mode = 'ready', best = get(BEST), frame = 0, last = 0, left = 0, lock = 0, mine = 0, purse = null, skin = null, sending = null;
+    var g = DinoEngine(), mode = 'ready', best = get(BEST), frame = 0, last = 0, lock = 0, mine = 0, purse = null, skin = null, sending = null;
     try { skin = App.isMember() && Animals.get(localStorage.getItem(SKIN + uid())) ? localStorage.getItem(SKIN + uid()) : null; } catch (e) { }
 
     /* 그리기 */
-    function put_art(name, x, y, alpha) { c.save(); c.globalAlpha = alpha || 1; c.translate(x, y); c.fill(art[name]); c.restore(); }
-    function paint(rows, x, y, alpha) {
-      c.save(); c.globalAlpha = alpha == null ? 1 : alpha; c.translate(x, y);
-      rows.forEach(function (r, j) { for (var i = 0; i < r.length; i++) if (r[i] !== '.') { c.fillStyle = COLOR[r[i]]; c.fillRect(i * 2, j * 2, 2.1, 2.1); } });
-      c.restore();
+    // 그림은 z 배 크기로 한 번만 만들어 둠. 매번 점을 새로 찍으면 느리고, 움직일 때 가장자리가 지글거림
+    function bake(name, z) {
+      var rows = ART[name], cv = document.createElement('canvas'), x = cv.getContext('2d'), at = function (n) { return Math.round(n * 2 * z); };
+      cv.width = at(rows[0].length); cv.height = at(rows.length);
+      rows.forEach(function (r, j) { for (var i = 0; i < r.length; i++) if (r[i] !== '.') { x.fillStyle = COLOR[r[i]] || ink; x.fillRect(at(i), at(j), at(i + 1) - at(i), at(j + 1) - at(j)); } });
+      return cv;
+    }
+    function snap(n) { return Math.round(n * k) / k; }  // 화면의 점에 맞춤
+    function put_art(name, x, y, alpha) {
+      var s = art[name] || (art[name] = bake(name, k)), old = c.globalAlpha;
+      if (alpha != null) c.globalAlpha = old * alpha;
+      c.drawImage(s, snap(x), snap(y), s.width / k, s.height / k); c.globalAlpha = old;
     }
     // 왼쪽 아래가 (0, 0) 인 자리에 공룡이나 동물
-    function face(c, id, pose) { if (id) return Animals.draw(c, id, pose); c.save(); c.fillStyle = ink; c.translate(0, -40); c.fill(art[pose]); c.restore(); }
+    function face(x, id, pose) { if (id) return Animals.draw(x, id, pose); if (x === c) return put_art(pose, 0, -40); var s = bake(pose, 3); x.drawImage(s, 0, -40, s.width / 3, s.height / 3); }
     function drawShop(x, floor) {
       var i, top = floor - 58;
-      c.save(); c.translate(x, 0); c.fillStyle = paper; c.fillRect(0, top + 12, 72, 46); c.strokeStyle = ink; c.lineWidth = 2; c.strokeRect(1, top + 12, 70, 45);
+      c.save(); c.translate(snap(x), 0); c.fillStyle = paper; c.fillRect(0, top + 12, 72, 46); c.strokeStyle = ink; c.lineWidth = 2; c.strokeRect(1, top + 12, 70, 45);
       for (i = 0; i < 9; i++) { c.fillStyle = i % 2 ? paper : COLOR.R; c.fillRect(i * 8.5 - 2, top, 8.5, 14); } c.strokeRect(-2, top, 76.5, 14);
-      c.fillStyle = ink; c.fillRect(46, floor - 28, 16, 28); c.strokeRect(9, floor - 32, 28, 17); paint(COIN[0], 16, floor - 30);
+      c.fillStyle = ink; c.fillRect(46, floor - 28, 16, 28); c.strokeRect(9, floor - 32, 28, 17); put_art('coin', 16, floor - 30);
       c.fillStyle = ink; c.font = '700 13px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'bottom'; c.fillText('상점', 36, top - 4); c.restore();
     }
     function drawDino(floor) {
       var y = floor - g.y, fly = g.fly > 0;
-      if (g.safe > 0 && Math.floor(g.time * 14) % 2) c.globalAlpha = 0.35;   // 부딪힌 뒤 잠깐 깜빡임
-      c.save(); c.translate(X, y + 1); if (g.small) c.scale(SMALL, SMALL);
-      if (fly) { c.translate(20, -20); c.rotate(0.22); c.translate(-20, 20); paint(FLAME[Math.floor(g.time * 16) % 2], -8, -18); }
-      var pose = fly || mode !== 'run' || g.y > 0 ? 'stand' : Math.floor(g.dist / 22) % 2 ? 'run1' : 'run2', h = HATS[g.hat - 1];
+      if (g.safe > 0) c.globalAlpha = 0.65 + 0.25 * Math.cos(g.time * 9);   // 부딪힌 뒤 잠깐 은은하게 흐려짐
+      c.save(); c.translate(X, snap(y + 1)); if (g.small) c.scale(SMALL, SMALL);
+      if (fly) { c.translate(20, -20); c.rotate(0.22); c.translate(-20, 20); put_art('flame' + Math.floor(g.time * 10) % 2, -8, -18); }
+      var pose = fly || mode !== 'run' || g.y > 0 ? 'stand' : Math.floor(g.time * 12) % 2 ? 'run1' : 'run2';   // 빨라져도 다리가 어지럽게 깜빡이지 않게
       face(c, skin, pose);
-      if (h) paint(h, skin ? 16 : 18, (skin ? Animals.get(skin).top * 2 : 0) - 38 - h.length * 2, c.globalAlpha);
+      if (g.hat) put_art('hat' + g.hat, skin ? 16 : 18, (skin ? Animals.get(skin).top * 2 : 0) - 38 - HATS[g.hat - 1].length * 2);
       c.restore(); c.globalAlpha = 1;
       if (g.shield) { var z = g.small ? SMALL : 1; c.save(); c.strokeStyle = COLOR.S; c.lineWidth = 1.5; for (var i = 0; i < g.shield; i++) { c.globalAlpha = 0.9 - i * 0.25; c.beginPath(); c.arc(X + 20 * z, y - 20 * z, 27 * z + i * 3.5, 0, 7); c.stroke(); } c.restore(); }
     }
@@ -232,39 +235,38 @@
       for (i = 0; i < 3; i++) { x = ((i * 230 + 90 - g.dist * 0.12) % 690 + 690) % 690 - 60; put_art('cloud', x, [40, 66, 28][i], 0.16); }
       c.fillRect(0, floor, W, 1.5);
       var from = Math.floor(g.dist / 26);
-      for (i = from; i < from + 20; i++) { var s = (i * 7919) % 97; c.globalAlpha = 0.45; c.fillRect(i * 26 - g.dist + s % 20, floor + 5 + s % 13, 3 + s % 7, 1.5); }
+      for (i = from; i < from + 20; i++) { var s = (i * 7919) % 97; c.globalAlpha = 0.45; c.fillRect(snap(i * 26 - g.dist + s % 20), floor + 5 + s % 13, 3 + s % 7, 1.5); }
       c.globalAlpha = 1;
       if (g.shop) { drawShop(g.shop.x, floor); c.fillStyle = ink; }
       g.obs.forEach(function (o) {
         if (o.kind === 'bird') return put_art(Math.floor(g.time * 5) % 2 ? 'bird1' : 'bird2', o.x, floor - o.y - o.h);
         for (var j = 0; j < o.n; j++) put_art(o.kind, o.x + j * o.w / o.n, floor - o.h + 1);
       });
-      g.coins.forEach(function (n) { paint(COIN[n.got ? 0 : Math.floor(g.time * 4 + n.x / 200) % 3 === 2 ? 1 : 0], n.x - 7, floor - n.y - 7, n.got ? 1 - n.got / 0.3 : 1); });
+      g.coins.forEach(function (n) { put_art('coin', n.x - 7, floor - n.y - 7, n.got ? Math.max(0, 1 - n.got / 0.3) : 1); });
       c.fillStyle = ink; drawDino(floor); c.fillStyle = ink; drawBag();
       c.font = '600 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace'; c.textAlign = 'right'; c.textBaseline = 'top';
       var blink = mode === 'run' && g.score >= 100 && g.score % 100 < 8 && Math.floor(g.time * 6) % 2; // 100점마다 깜빡
       if (!blink) c.fillText(num(g.score), W - 10, 10);
-      if (g.time > 0) { paint(COIN[0], 10, 9); c.fillStyle = ink; c.textAlign = 'left'; c.fillText(g.money, 29, 10); c.textAlign = 'right'; }
+      if (g.time > 0) { put_art('coin', 10, 9); c.fillStyle = ink; c.textAlign = 'left'; c.fillText(g.money, 29, 10); c.textAlign = 'right'; }
       if (best) { c.globalAlpha = 0.55; c.fillText('최고 ' + num(best), W - 62, 10); c.globalAlpha = 1; }
     }
     function fit() {
       var w = cv.clientWidth; if (!w) return;
-      var d = Math.min(3, window.devicePixelRatio || 1); cv.width = Math.round(w * d); cv.height = Math.round(w * d * H / W); k = cv.width / W; draw();
+      var d = Math.min(3, window.devicePixelRatio || 1); cv.width = Math.round(w * d); cv.height = Math.round(w * d * H / W); k = cv.width / W; art = {}; draw();
     }
     function say(title, sub) { msg.innerHTML = title ? '<b>' + esc(title) + '</b>' + (sub ? '<span>' + esc(sub) + '</span>' : '') : ''; }
 
     /* 진행 */
     function loop(t) {
       if (mode !== 'run') return;
-      left += Math.min(0.1, (t - last) / 1000); last = t;
-      while (left >= STEP && !g.over && !g.open) { g.step(); left -= STEP; }
+      // 지난 시간을 남김없이 나눠 씀. 남겨 두면 화면마다 움직이는 거리가 들쭉날쭉해서 버벅여 보임
+      var s = Math.max(0, Math.min(0.1, (t - last) / 1000)), n = Math.max(1, Math.round(s / STEP)), i; last = t;
+      for (i = 0; s && i < n && !g.over && !g.open; i++) g.step(s / n);
       draw();
       if (g.open) return openShop();
       if (g.over) return finish();
       frame = requestAnimationFrame(loop);
     }
-    // 앱의 두 번 눌러 확대 막기(app.js 의 lockZoom)가 빠르게 이어 누른 것을 버리지 않게
-    function quick(root) { root.addEventListener('touchend', function (e) { e.stopPropagation(); }); }
     function openShop() {
       mode = 'shop';
       U.modal({
@@ -272,7 +274,6 @@
         html: '<p class="shop-top"><span class="shop-money"></span><span class="muted small">' + g.score + '점까지 왔어요. 쉬었다 가세요!</span></p><div class="shop-list"></div><div class="shop-go"><button type="button" class="btn btn-primary btn-block" data-close>계속 달리기</button></div>',
         onMount: function (root) {
           var wrap = root.parentNode, box = root.querySelector('.shop-list');
-          quick(root);
           // 뛰려고 누르던 손가락이나 스페이스바에 물건이 사지거나 창이 닫히지 않게: 손가락은 잠깐 막고, 키보드는 창 자체에 둠(Tab 으로 고름)
           wrap.style.pointerEvents = 'none'; setTimeout(function () { wrap.style.pointerEvents = ''; }, 600);
           root.tabIndex = -1; root.style.outline = 'none'; root.focus({ preventScroll: true });
@@ -289,7 +290,7 @@
         }
       }).then(function () { if (mode !== 'shop') return; g.leave(); run(); });
     }
-    function run() { mode = 'run'; say(''); pad.textContent = '점프'; last = performance.now(); left = 0; frame = requestAnimationFrame(loop); }
+    function run() { mode = 'run'; say(''); pad.textContent = '점프'; last = performance.now(); frame = requestAnimationFrame(loop); }
     function press() {
       if (mode === 'run') return g.jump();
       if (mode === 'shop') return;
@@ -338,7 +339,6 @@
         title: '동물 친구들', leave: true, html: '<p class="shop-top"><span class="shop-money"></span><span class="muted small">부딪히는 크기는 모두 같아요</span></p><div class="zoo"></div>',
         onMount: function (root) {
           var box = root.querySelector('.zoo'), busy = false;
-          quick(root);
           function show() {
             root.querySelector('.shop-money').innerHTML = icon('star') + '<b>' + purse.points + '</b>';
             box.innerHTML = [{ id: 'dino', name: '공룡', price: 0 }].concat(Animals.list).map(function (a) {

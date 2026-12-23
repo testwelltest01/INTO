@@ -1106,7 +1106,7 @@ html.standalone input, html.standalone textarea, html.standalone .article-body, 
 
 /* 확대 고정 */
 html.no-zoom, html.no-zoom body { touch-action: pan-x pan-y; }
-html.no-zoom button, html.no-zoom a, html.no-zoom .tab { touch-action: manipulation; }
+html.no-zoom button, html.no-zoom a, html.no-zoom label, html.no-zoom .tab { touch-action: manipulation; }
 
 /* =====================================================================
  * 찬양팀 악보
