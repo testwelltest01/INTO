@@ -151,7 +151,7 @@
     bird2: ['..................', '..................', '..................', '..###.............', '.##.##............', '######.##########.', '....#############.', '......#########...', '.......######.....', '.......####.......', '.......###........', '.......#..........']
   };
   // 색이 있는 그림: 글자마다 색 하나
-  var COLOR = { G: '#C28E2C', D: '#8F6414', R: '#B5413A', W: '#FFFFFF', P: '#C2577A', S: '#3D6E9E', O: '#D9772E' };
+  var COLOR = { G: '#C28E2C', D: '#8F6414', R: '#B5413A', W: '#FFFFFF', P: '#C2577A', S: '#3D6E9E', O: '#D9772E', L: '#6F8F6D', B: '#8A8079' };
   var COIN = ['..GGG..', '.GGGGG.', 'GGGDGGG', 'GGGDGGG', 'GGGDGGG', '.GGGGG.', '..GGG..'];
   var HATS = [
     ['...RRRRR...', '..RRRRRRR..', 'WWRRRRRRRR.', 'WW.RRRRRRR.', '..WWWWWWWWW'],
@@ -161,6 +161,9 @@
   var FLAME = [['..OO', 'GOOO', '.GOO', '..OO'], ['.OOO', '..GO', 'GOOO', '..OO']];
   var CLOUD = ['........####..........', '......########..##....', '...##############.###.', '.####################.', '######################'];
   var ART = Object.assign({ cloud: CLOUD, coin: COIN, hat1: HATS[0], hat2: HATS[1], hat3: HATS[2], flame0: FLAME[0], flame1: FLAME[1] }, SPRITE);
+  // 빠르게 흘러가는 장애물은 연한 색으로: 진하면 화면마다 건너뛰는 것이 도드라져 끊겨 보이고 눈이 아픔
+  [['small', 'L'], ['big', 'L'], ['bird1', 'B'], ['bird2', 'B']].forEach(function (a) { ART[a[0]] = ART[a[0]].map(function (r) { return r.replace(/#/g, a[1]); }); });
+  var BLUR = 0.7;   // 한 화면에 움직이는 거리의 몇 배만큼 번지게 할지 (0 이면 번지지 않음)
 
   /* ---------- 화면 ---------- */
   function uid() { return (App.session && App.session.user && App.session.user.id) || 'guest'; }
@@ -199,7 +202,7 @@
       '</section>';
     var stage = ctx.el.querySelector('[data-stage]'), cv = stage.querySelector('canvas'), msg = stage.querySelector('.dino-msg'), pad = ctx.el.querySelector('[data-pad]'), bag = ctx.el.querySelector('[data-bag]'), bagKey = '';
     var c = cv.getContext('2d', { alpha: false }), art = {}, k = 1, ink = getComputedStyle(document.documentElement).getPropertyValue('--ink').trim() || '#423B36', paper = getComputedStyle(document.documentElement).getPropertyValue('--paper').trim() || '#F3F1EC';
-    var g = DinoEngine(), mode = 'ready', best = get(BEST), frame = 0, last = 0, lock = 0, mine = 0, purse = null, skin = null, sending = null, meter = ctx.query.fps ? fps(ctx.el.querySelector('.dino-help')) : null;
+    var g = DinoEngine(), mode = 'ready', best = get(BEST), frame = 0, last = 0, lock = 0, mine = 0, purse = null, skin = null, sending = null, gap = 1 / 60, meter = ctx.query.fps ? fps(ctx.el.querySelector('.dino-help')) : null;
     try { skin = App.isMember() && Animals.get(localStorage.getItem(SKIN + uid())) ? localStorage.getItem(SKIN + uid()) : null; } catch (e) { }
 
     /* 그리기 */
@@ -211,11 +214,26 @@
       rows.forEach(function (r, j) { for (var i = 0; i < r.length; i++) if (r[i] !== '.') { x.fillStyle = COLOR[r[i]] || ink; x.fillRect(1 + at(i), 1 + at(j), at(i + 1) - at(i), at(j + 1) - at(j)); } });
       return cv;
     }
+    // 옆으로 n 점만큼 번진 그림. 1초에 60장인 화면에서 한 장에 10~20점씩 건너뛰는 것이 영화처럼 이어져 보이게 함
+    function smear(name, z, n) {
+      var rows = ART[name], cv = document.createElement('canvas'), x = cv.getContext('2d'), at = function (v) { return Math.round(v * 2 * z); }, w = at(rows[0].length), wide = w + n - 1;
+      cv.width = wide + 2; cv.height = at(rows.length) + 2;
+      var im = x.createImageData(wide, at(rows.length)), d = im.data;
+      rows.forEach(function (r, j) {
+        var line = [], sum = [0, 0, 0, 0], i, q, y, px;
+        for (i = 0; i < r.length; i++) { px = r[i] === '.' ? null : parseInt((COLOR[r[i]] || ink).slice(1), 16); for (q = at(i); q < at(i + 1); q++) line[q] = px == null ? null : [px >> 16, px >> 8 & 255, px & 255, 1]; }
+        for (q = 0; q < wide; q++) {
+          for (i = 0; i < 4; i++) sum[i] += (line[q] ? line[q][i] : 0) - (q >= n && line[q - n] ? line[q - n][i] : 0);
+          if (sum[3] > 0) for (y = at(j); y < at(j + 1); y++) { px = (y * wide + q) * 4; for (i = 0; i < 3; i++) d[px + i] = sum[i] / sum[3]; d[px + 3] = sum[3] / n * 255; }
+        }
+      });
+      x.putImageData(im, 1, 1); return cv;
+    }
     function snap(n) { return Math.round(n * k) / k; }  // 화면의 점에 맞춤 (서 있는 것만. 흘러가는 것을 맞추면 8점, 8점, 9점씩 움직여 떨려 보임)
-    function flow(name, x, y, alpha) {
-      var s = art[name] || (art[name] = bake(name, k)), old = c.globalAlpha;
+    function flow(name, x, y, alpha, n) {
+      n = n > 1 ? n : 1; var key = name + n, s = art[key] || (art[key] = n > 1 ? smear(name, k, n) : bake(name, k)), old = c.globalAlpha;
       if (alpha != null) c.globalAlpha = old * alpha;
-      c.drawImage(s, x - 1 / k, snap(y) - 1 / k, s.width / k, s.height / k); c.globalAlpha = old;
+      c.drawImage(s, x - (1 + (n - 1) / 2) / k, snap(y) - 1 / k, s.width / k, s.height / k); c.globalAlpha = old;
     }
     function put_art(name, x, y, alpha) { flow(name, snap(x), y, alpha); }
     // 왼쪽 아래가 (0, 0) 인 자리에 공룡이나 동물
@@ -246,7 +264,7 @@
     }
     function num(n) { return ('0000' + n).slice(-5); }
     function draw() {
-      var floor = H - GROUND, i, x;
+      var floor = H - GROUND, i, x, n = mode === 'run' && !g.over ? Math.round(g.speed * (g.fly > 0 ? 2 : 1) * gap * k * BLUR) : 1;   // 멈춰 있을 때는 또렷하게
       c.setTransform(k, 0, 0, k, 0, 0); c.imageSmoothingEnabled = true; c.fillStyle = paper; c.fillRect(0, 0, W, H); c.fillStyle = ink;
       for (i = 0; i < 3; i++) { x = ((i * 230 + 90 - g.dist * 0.12) % 690 + 690) % 690 - 60; flow('cloud', x, [40, 66, 28][i], 0.16); }
       c.fillRect(0, floor, W, 1.5);
@@ -256,10 +274,10 @@
       c.globalAlpha = 1;
       if (g.shop) { drawShop(g.shop.x, floor); c.fillStyle = ink; }
       g.obs.forEach(function (o) {
-        if (o.kind === 'bird') return flow(Math.floor(g.time * 5) % 2 ? 'bird1' : 'bird2', o.x, floor - o.y - o.h);
-        for (var j = 0; j < o.n; j++) flow(o.kind, o.x + j * o.w / o.n, floor - o.h + 1);
+        if (o.kind === 'bird') return flow(Math.floor(g.time * 5) % 2 ? 'bird1' : 'bird2', o.x, floor - o.y - o.h, 1, n);
+        for (var j = 0; j < o.n; j++) flow(o.kind, o.x + j * o.w / o.n, floor - o.h + 1, 1, n);
       });
-      g.coins.forEach(function (n) { flow('coin', n.x - 7, floor - n.y - 7, n.got ? Math.max(0, 1 - n.got / 0.3) : 1); });
+      g.coins.forEach(function (o) { flow('coin', o.x - 7, floor - o.y - 7, o.got ? Math.max(0, 1 - o.got / 0.3) : 1, o.got ? 1 : n); });
       c.fillStyle = ink; drawDino(floor); c.fillStyle = ink; drawBag();
       c.font = '600 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace'; c.textAlign = 'right'; c.textBaseline = 'top';
       var blink = mode === 'run' && g.score >= 100 && g.score % 100 < 8 && Math.floor(g.time * 6) % 2; // 100점마다 깜빡
@@ -279,7 +297,7 @@
     function even(s) {
       gaps.push(s); if (gaps.length > 15) gaps.shift();
       var mid = gaps.slice().sort(function (a, b) { return a - b; })[gaps.length >> 1], near = gaps.filter(function (x) { return Math.abs(x - mid) < mid * 0.3; });
-      var gap = near.reduce(function (a, b) { return a + b; }, 0) / near.length, n = Math.round(s / gap);
+      gap = near.reduce(function (a, b) { return a + b; }, 0) / near.length; var n = Math.round(s / gap);
       if (gaps.length < 5 || !n || Math.abs(s - n * gap) > gap * 0.35) return s;
       debt += s - n * gap; var pay = debt * 0.05; debt -= pay;  // 어긋난 만큼은 조금씩 갚아서 실제 시간과 벌어지지 않게
       return n * gap + pay;
