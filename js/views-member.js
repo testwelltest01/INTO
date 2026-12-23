@@ -341,25 +341,37 @@
       };
     });
     if (f) {
-      var photo = null;
-      if (f.querySelector('[data-photo]')) f.querySelector('[data-photo]').onclick = async function () {
-        var r = await App.pickAndUpload({ folder: 'answers', max: 1400 });
-        if (!r) return; photo = r.url;
-        ctx.el.querySelector('#af-preview').innerHTML = '<div class="thumb-x"><img src="' + esc(photo) + '"><button type="button" aria-label="사진 빼기">' + icon('close') + '</button></div>';
-        ctx.el.querySelector('#af-preview button').onclick = function () { photo = null; ctx.el.querySelector('#af-preview').innerHTML = ''; };
-      };
+      var photo = photoBox(f.querySelector('[data-photo]'), ctx.el.querySelector('#af-preview'), 'answers');
       f.onsubmit = async function (e) {
         e.preventDefault();
-        var body = f.body.value.trim(); if (!body) return U.toast('내용을 입력해 주세요.', 'error');
+        var body = f.body.value.trim(); if (!body) return U.toast(photo.has() ? '사진과 함께 올릴 글도 적어 주세요.' : '내용을 입력해 주세요.', 'error');
         var btn = f.querySelector('[type=submit]'); U.busy(btn, true);
         try {
-          await App.api.answers.save({ question_id: q.id, question_no: f.question_no && f.question_no.value ? +f.question_no.value : null, body: body, image_url: photo, is_anonymous: f.is_anonymous ? f.is_anonymous.checked : false });
+          var pic = await photo.wait(); if (pic === false) return U.busy(btn, false);
+          await App.api.answers.save({ question_id: q.id, question_no: f.question_no && f.question_no.value ? +f.question_no.value : null, body: body, image_url: pic, is_anonymous: f.is_anonymous ? f.is_anonymous.checked : false });
           U.toast('나눔을 올렸어요. 고마워요!');
           App.render();
         } catch (err) { U.toast(U.errMsg(err), 'error'); U.busy(btn, false); }
       };
     }
     bindAnswerActions(ctx, q, answers || []);
+  }
+
+  // 글에 사진 한 장 붙이기 (나눔, 질문 게시판). 고르자마자 미리 보여 주고, 다 올라갈 때까지 '올리는 중' 표시
+  //  - wait(): 올라가는 중이면 끝날 때까지 기다렸다가 주소를 줌. 사진을 올리지 못했으면 false (글만 올라가지 않게)
+  function photoBox(btn, pv, folder, url) {
+    var job = null;
+    function draw(src, busy) {
+      pv.innerHTML = src ? '<div class="thumb-x' + (busy ? ' busy' : '') + '"><img src="' + esc(src) + '" alt="붙인 사진"><button type="button" aria-label="사진 빼기">' + icon('close') + '</button>' + (busy ? '<span class="thumb-busy" role="status"><span class="spinner"></span>올리는 중</span>' : '') + '</div>' : '';
+      if (src) pv.querySelector('button').onclick = function () { url = job = null; draw(); };
+    }
+    draw(url);
+    if (btn) btn.onclick = async function () {
+      var mine = null, p = App.pickAndUpload({ folder: folder, max: 1400, onPick: function (files) { job = mine = p; draw(URL.createObjectURL(files[0]), true); } }), r = await p;
+      if (!mine || job !== mine) return;      // 그 사이에 사진을 뺐거나 다른 사진을 고름
+      job = null; if (r) url = r.url; draw(url);
+    };
+    return { has: function () { return !!(job || url); }, wait: async function () { if (!job) return url; var r = await job; return r ? r.url : false; } };
   }
 
   function answerCard(a) {
@@ -445,7 +457,6 @@
 
   async function qnaForm(ctx, q) {
     q = q || {};
-    var photo = q.image_url || null;
     ctx.el.innerHTML = App.pageHead(q.id ? '질문 수정' : '질문하기') +
       '<section class="container narrow"><form class="card form" id="qf">' +
         '<label class="field"><span>제목</span><input name="title" required maxlength="100" value="' + esc(q.title || '') + '"></label>' +
@@ -455,20 +466,15 @@
         '<label class="check inline"><input type="checkbox" name="is_private"' + (q.is_private ? ' checked' : '') + '><span>' + icon('lock') + '비공개 (목사님만 보기)</span></label></div>' +
         '<div class="row-gap end"><a class="btn btn-ghost" href="#/q/board' + (q.id ? '/' + q.id : '') + '">취소</a><button class="btn btn-primary" type="submit">' + (q.id ? '저장' : '올리기') + '</button></div>' +
       '</form></section>';
-    var f = ctx.el.querySelector('#qf'), pv = ctx.el.querySelector('#qf-preview');
-    function drawPhoto() {
-      pv.innerHTML = photo ? '<div class="thumb-x"><img src="' + esc(photo) + '"><button type="button" aria-label="사진 빼기">' + icon('close') + '</button></div>' : '';
-      if (photo) pv.querySelector('button').onclick = function () { photo = null; drawPhoto(); };
-    }
-    drawPhoto();
-    if (f.querySelector('[data-photo]')) f.querySelector('[data-photo]').onclick = async function () { var r = await App.pickAndUpload({ folder: 'qna', max: 1400 }); if (r) { photo = r.url; drawPhoto(); } };
+    var f = ctx.el.querySelector('#qf'), photo = photoBox(f.querySelector('[data-photo]'), ctx.el.querySelector('#qf-preview'), 'qna', q.image_url || null);
     f.onsubmit = async function (e) {
       e.preventDefault();
       var d = U.formData(f);
       if (!d.title || !d.body) return U.toast('제목과 내용을 입력해 주세요.', 'error');
       var btn = f.querySelector('[type=submit]'); U.busy(btn, true);
       try {
-        var saved = await App.api.qna.save({ id: q.id, title: d.title, body: d.body, is_private: d.is_private, image_url: photo });
+        var pic = await photo.wait(); if (pic === false) return U.busy(btn, false);
+        var saved = await App.api.qna.save({ id: q.id, title: d.title, body: d.body, is_private: d.is_private, image_url: pic });
         U.toast(q.id ? '수정했어요.' : '질문을 올렸어요.');
         App.go('/q/board/' + (saved.id || q.id), true);
       } catch (err) { U.toast(U.errMsg(err), 'error'); U.busy(btn, false); }

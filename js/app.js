@@ -341,14 +341,21 @@
   // 파일 고르기 공통: opts.btn 은 올리는 동안 로딩으로 바뀌는 버튼
   //  - 로딩은 파일을 실제로 고른 뒤에만 켬. 선택창에서 취소하면 알려 주지 않는 브라우저가 있어, 먼저 켜 두면 끝나지 않음
 
+  //  - 고르는 칸은 화면에 붙여 둠(보이지 않게). 붙이지 않으면 아이폰에서 사진을 골라도 알려 주지 않을 때가 있음
+  function picker(accept, multiple, done) {
+    var old = document.getElementById('file-picker'), inp = document.createElement('input'); if (old) old.remove();
+    inp.type = 'file'; inp.id = 'file-picker'; inp.accept = accept; inp.multiple = !!multiple; inp.tabIndex = -1; inp.setAttribute('aria-hidden', 'true');
+    inp.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none';
+    inp.onchange = function () { var files = Array.prototype.slice.call(inp.files || []); inp.remove(); done(files); };
+    document.body.appendChild(inp); inp.click();
+  }
+
   // 나눔지 원본 파일(PDF·이미지) 첨부 → { url, name }
   App.pickFile = function (opts) {
     opts = opts || {};
     return new Promise(function (resolve) {
-      var inp = document.createElement('input');
-      inp.type = 'file'; inp.accept = opts.accept || '.pdf,application/pdf,image/*';
-      inp.onchange = async function () {
-        var f = inp.files && inp.files[0]; if (!f) return resolve(null);
+      picker(opts.accept || '.pdf,application/pdf,image/*', false, async function (files) {
+        var f = files[0]; if (!f) return resolve(null);
         U.busy(opts.btn, true);
         try {
           var url;
@@ -357,20 +364,17 @@
           resolve({ url: url, name: f.name });
         } catch (e) { U.toast(U.errMsg(e), 'error'); resolve(null); }
         U.busy(opts.btn, false);
-      };
-      inp.click();
+      });
     });
   };
 
-  // 이미지 선택 → 리사이즈 → 업로드 → URL
+  // 이미지 선택 → 리사이즈 → 업로드 → URL. opts.onPick(파일들): 사진을 고른 순간 (아직 올라가기 전)
   App.pickAndUpload = function (opts) {
     opts = opts || {};
     return new Promise(function (resolve) {
-      var inp = document.createElement('input');
-      inp.type = 'file'; inp.accept = 'image/*'; if (opts.multiple) inp.multiple = true;
-      inp.onchange = async function () {
-        var files = Array.prototype.slice.call(inp.files || []);
+      picker('image/*', opts.multiple, async function (files) {
         if (!files.length) return resolve(null);
+        if (opts.onPick) opts.onPick(files);
         U.busy(opts.btn, true);
         var out = [];
         for (var i = 0; i < files.length; i++) {
@@ -388,8 +392,7 @@
         }
         U.busy(opts.btn, false);
         resolve(opts.multiple ? out : out[0] || null);
-      };
-      inp.click();
+      });
     });
   };
 

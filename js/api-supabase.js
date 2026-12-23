@@ -196,8 +196,7 @@ window.createSupabaseApi = function (DEFAULTS, cfg) {
       // 한 판이 끝날 때: { best, gained, points }. 같은 판을 다시 보내도 포인트는 한 번만 쌓임
       finish: async function (run, score) { needMember(); return ok(await sb.rpc('game_finish', { p_run: run, p_score: score })); },
       wallet: async function () { needMember(); return ok(await sb.rpc('game_wallet')); },
-      skin: async function (id, buy) { needMember(); return ok(await sb.rpc('game_skin', { p_skin: id, p_buy: !!buy })); },
-      remove: async function (userId) { ok(await sb.from('game_scores').delete().eq('user_id', userId)); }
+      skin: async function (id, buy) { needMember(); return ok(await sb.rpc('game_skin', { p_skin: id, p_buy: !!buy })); }
     },
 
     // 기도제목: 승인된 성도끼리 보고, 서로 추가·수정. 적고 고친 사람 이름은 DB 가 채움
