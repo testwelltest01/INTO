@@ -606,6 +606,24 @@ body.admin-nav-open .admin-dim { opacity: 1; pointer-events: auto; }
 .tab-tree i .ic { width: 30px; height: 30px; }
 .tab-tree:active i { transform: scale(.94); }
 .tab-tree.active i { background: var(--ink); }
+.zoo-card { display: flex; align-items: center; gap: 12px; margin-top: 14px; padding: 10px 14px 10px 10px; border-radius: var(--radius); background: var(--paper); box-shadow: var(--shadow); }
+.zoo-card canvas { width: 46px; height: 46px; flex: none; }
+.zoo-card > div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.zoo-card b { display: flex; align-items: center; gap: 5px; font-variant-numeric: tabular-nums; }
+.zoo-card span { font-size: .8rem; color: var(--muted); word-break: keep-all; }
+.zoo-card .btn { flex: none; }
+.zoo-card b .ic, .zoo-item small .ic { width: 16px; height: 16px; color: #A87414; }
+.zoo { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.zoo-item { display: grid; justify-items: center; gap: 2px; padding: 12px 4px 10px; border: 1.5px solid var(--line); border-radius: var(--radius); background: var(--paper-2); color: inherit; font: inherit; cursor: pointer; }
+.zoo-item canvas { width: 64px; height: 64px; }
+.zoo-item b { font-weight: 600; font-size: .95rem; }
+.zoo-item small { display: inline-flex; align-items: center; gap: 3px; font-size: .84rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.zoo-item.on { border-color: var(--ink); background: var(--bg-2); }
+.zoo-item.on small { font-weight: 700; color: var(--ink); }
+.zoo-item.far canvas { opacity: .45; }
+.zoo-item:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+@media (min-width: 480px) { .zoo { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
 /* ---------- 기도나무 ---------- */
 .tree-card { padding: 6px 4px 12px; background: var(--paper-2); text-align: center; }
 .tree-card.deco { margin-bottom: 14px; }
@@ -693,6 +711,30 @@ span.pm-answer { cursor: default; }
 .dino-pad { display: none; width: 100%; min-height: 72px; margin-top: 10px; font-size: 1.05rem; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 @media (pointer: coarse) { .dino-pad { display: flex; } }
 .dino-help { margin: 10px 2px 0; }
+.dino-bag { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.dino-bag[hidden] { display: none; }
+.dino-bag span { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 99px; background: var(--paper); font-size: .8rem; }
+.dino-bag .ic { width: 15px; height: 15px; }
+.shop-top { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 4px; padding: 6px 0; background: var(--paper); }
+.shop-money { display: inline-flex; align-items: center; gap: 6px; font-size: 1.2rem; font-variant-numeric: tabular-nums; }
+.shop-money .ic, .shop-p .ic { color: #A87414; }
+.shop-item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 58px; padding: 7px 2px; border: 0; border-bottom: 1px solid var(--line); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.shop-item:last-child { border-bottom: 0; }
+.shop-item:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.shop-item:disabled { cursor: default; }
+.shop-item:disabled:not(.got) > * { opacity: .42; }
+.shop-i { flex: none; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: var(--bg-2); }
+.shop-i .ic { width: 20px; height: 20px; }
+.shop-item.got .shop-i { background: var(--ink); color: var(--paper); }
+.shop-t { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.4; }
+.shop-t b { font-weight: 600; }
+.shop-t em { font-style: normal; font-weight: 400; font-size: .78rem; color: var(--muted); white-space: nowrap; }
+.shop-t em.have { color: #3D6E9E; }
+.shop-t small { color: var(--muted); font-size: .8rem; word-break: keep-all; }
+.shop-p { flex: none; display: inline-flex; align-items: center; gap: 4px; min-width: 62px; justify-content: center; padding: 6px 10px; border-radius: 99px; background: var(--bg-2); font-weight: 600; font-size: .9rem; font-variant-numeric: tabular-nums; }
+.shop-p .ic { width: 16px; height: 16px; }
+.shop-item.got .shop-p { background: none; color: var(--muted); font-weight: 400; }
+.shop-go { position: sticky; bottom: 0; margin: 0 -20px -20px; padding: 10px 20px 16px; background: var(--paper); border-top: 1px solid var(--line); }
 .ranks { list-style: none; margin: 0; padding: 0; }
 .rank { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 4px 16px; border-bottom: 1px solid var(--line); }
 .rank:last-child { border-bottom: 0; }

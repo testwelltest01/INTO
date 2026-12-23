@@ -102,6 +102,8 @@ window.createDemoApi = function (DEFAULTS) {
   function thisSunday() { return U.sundayOf(new Date()); }
   function popups() { var d = load(); if (!d.popups) d.popups = []; return d.popups; }  // 예전 데모 데이터에는 없던 표
 
+  function wallet(id) { var d = load(), all = d.game_wallets = d.game_wallets || {}; return all[id] || (all[id] = { points: id === 'u-member' ? 45 : 0, skins: [], skin: null, recent: [] }); }
+
   // 달력 예시: 이번 달에 볼 것이 있도록 오늘을 기준으로 만듦
   function events() {
     var d = load(); if (d.events) return d.events;
@@ -269,7 +271,21 @@ window.createDemoApi = function (DEFAULTS) {
         rows.forEach(function (r, i) { r.rank = i && rows[i - 1].best === r.best ? rows[i - 1].rank : i + 1; });
         return delay(rows);
       },
-      submit: async function (score) { var p = needMember(), d = load(), s = d.game_scores = d.game_scores || {}; s[p.id] = Math.max(s[p.id] || 0, score); persist(); return s[p.id]; },
+      finish: async function (run, score) {
+        var p = needMember(), d = load(), s = d.game_scores = d.game_scores || {}, w = wallet(p.id), gain = w.recent.indexOf(run) >= 0 ? 0 : Math.floor(score / 100);
+        s[p.id] = Math.max(s[p.id] || 0, score); if (w.recent.indexOf(run) < 0) { w.points += gain; w.recent.unshift(run); w.recent = w.recent.slice(0, 30); }
+        persist(); return { best: s[p.id], gained: gain, points: w.points };
+      },
+      wallet: async function () { var w = wallet(needMember().id); return delay({ points: w.points, skins: w.skins.slice(), skin: w.skin }); },
+      skin: async function (id, buy) {
+        var w = wallet(needMember().id), a = Animals.get(id); if (id !== 'dino' && !a) throw new Error('없는 동물이에요.');
+        if (a && w.skins.indexOf(id) < 0) {
+          if (!buy) throw new Error('아직 사지 않은 동물이에요.');
+          if (w.points < a.price) throw new Error('포인트가 모자라요.');
+          w.points -= a.price; w.skins.push(id);
+        }
+        w.skin = a ? id : null; persist(); return api.game.wallet();
+      },
       remove: async function (id) { needAdmin(); delete (load().game_scores || {})[id]; persist(); }
     },
 
