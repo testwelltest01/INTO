@@ -285,8 +285,7 @@ window.createDemoApi = function (DEFAULTS) {
           w.points -= a.price; w.skins.push(id);
         }
         w.skin = a ? id : null; persist(); return api.game.wallet();
-      },
-      remove: async function (id) { needAdmin(); delete (load().game_scores || {})[id]; persist(); }
+      }
     },
 
     bible: {

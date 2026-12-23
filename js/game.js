@@ -453,15 +453,8 @@
       if (mine > best) { best = mine; put(BEST, best); if (mode !== 'run') draw(); }
       box.innerHTML = '<div class="answers-head"><h3>순위 <span class="muted">' + list.length + '</span></h3><span class="muted small">개인 최고점만 올라가요</span></div>' +
         (list.length ? '<ol class="list-card ranks">' + list.map(function (r) {
-          return '<li class="rank' + (r.mine ? ' me' : '') + '"><span class="rank-no' + (r.rank <= 3 ? ' top' : '') + '">' + r.rank + '</span><span class="rank-name">' + esc(r.name) + (r.mine ? ' <small class="chip">나</small>' : '') + '</span><b>' + r.best + '</b>' +
-            (App.isAdmin() && r.user_id ? '<button type="button" class="icon-btn" data-del="' + esc(r.user_id) + '" data-name="' + esc(r.name) + '" aria-label="' + esc(r.name) + ' 점수 삭제">' + icon('trash') + '</button>' : '') + '</li>';
+          return '<li class="rank' + (r.mine ? ' me' : '') + '"><span class="rank-no' + (r.rank <= 3 ? ' top' : '') + '">' + r.rank + '</span><span class="rank-name">' + esc(r.name) + (r.mine ? ' <small class="chip">나</small>' : '') + '</span><b>' + r.best + '</b></li>';
         }).join('') + '</ol>' : '<div class="empty sm">아직 기록이 없어요. 첫 기록을 남겨 보세요.</div>');
-      U.$$('[data-del]', box).forEach(function (b) {
-        b.onclick = async function () {
-          if (!(await U.confirm(b.dataset.name + '님의 점수를 순위에서 지울까요?', '삭제', true))) return;
-          try { await App.api.game.remove(b.dataset.del); U.toast('삭제했어요.'); board(); } catch (e) { U.toast(U.errMsg(e), 'error'); }
-        };
-      });
     }
 
     say('누르면 시작해요', touch ? '' : '스페이스바도 돼요'); pad.textContent = '시작'; fit();
