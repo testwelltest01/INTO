@@ -2,6 +2,7 @@
  * 달력 (둘러보기 > 달력)  /calendar
  *  - 교회 일정과 성도 생일을 한 달씩 보고, 날짜를 누르면 그날 일정이 아래에 나옴
  *  - 승인된 성도 누구나 일정 등록, 고치고 지우는 것은 등록한 사람과 관리자만 (DB 규칙: migrations/013)
+ *  - 홈의 작은 달력: Calendar.homeHTML / Calendar.mountHome
  *  - 생일 입력 칸(회원가입, MY)도 여기 있음: Calendar.bdayHTML / Calendar.bindBday / Calendar.readBday
  * ===================================================================== */
 (function () {
@@ -92,6 +93,7 @@
   /* ---------- 화면 ---------- */
   App.route('/calendar', async function (ctx) {
     var me = App.profile(), member = !!me && me.status === 'active', today = U.ymd(new Date());
+    if (/^\d{4}-\d{2}-\d{2}$/.test(ctx.query.d || '') && str(num(ctx.query.d)) === ctx.query.d) seen = ctx.query.d;   // 홈의 작은 달력에서 누른 날짜
     var sel = seen || today, y = +sel.slice(0, 4), m = +sel.slice(5, 7), data = { events: [], birthdays: [] }, items = [], turn = 0;
     ctx.el.innerHTML = App.pageHead('둘러보기') + App.browseTabs('/calendar') +
       '<section class="container narrow cal">' + (member ? '<div data-mybday></div>' : App.isLoggedIn() ? App.pendingNotice() : App.needLogin('로그인하면 교회 일정과 성도 생일을 볼 수 있어요.')) +
@@ -225,8 +227,43 @@
     await load();
   }, { title: '달력' });
 
+  /* ---------- 홈의 작은 달력: 이번 달(일정 있는 날에 점)과 다가오는 일정. 승인된 성도에게만 ---------- */
+  function miniHTML(items, today) {
+    var y = +today.slice(0, 4), m = +today.slice(5, 7), h = '';
+    for (var d = 1; d <= lastDay(y, m); d++) {
+      var s = ymd(y, m, d), list = on(items, s), kinds = list.map(function (x) { return x.b ? 'bday' : x.e.kind; }).filter(function (k, i, a) { return a.indexOf(k) === i; }).slice(0, 3), w = dow(s);
+      h += '<a href="#/calendar?d=' + s + '" class="' + (w === 0 ? 'sun' : w === 6 ? 'sat' : '') + (s === today ? ' today' : s < today ? ' past' : '') + '"' + (d === 1 ? ' style="grid-column:' + (w + 1) + '"' : '') + ' aria-label="' + dayLabel(s) + (s === today ? ', 오늘' : '') + (list.length ? ', ' + list.length + '개' : '') + '"><b>' + d + '</b><i>' + kinds.map(function (k) { return '<u class="k-' + k + '"></u>'; }).join('') + '</i></a>';
+    }
+    return DAYS.map(function (x) { return '<span>' + x + '</span>'; }).join('') + h;
+  }
+  function nextHTML(items, today) {
+    var tomorrow = str(num(today) + 1), short = function (s) { return +s.slice(5, 7) + '.' + +s.slice(8) + ' (' + DAYS[dow(s)] + ')'; };
+    // 매주 하는 예배가 목록을 다 차지하지 않게 반복 일정은 가장 가까운 한 번만
+    var ids = {}, list = items.filter(function (x) { if (x.t < today || x.e && ids[x.e.id]) return false; if (x.e) ids[x.e.id] = 1; return true; }).slice(0, 5);
+    if (!list.length) return '<div class="hc-none">다가오는 일정이 없어요</div>';
+    return list.map(function (x) {
+      var s = x.s < today ? today : x.s, side = x.b ? '생일' : x.s < x.t ? '~ ' + short(x.t) : x.e.start_time ? timeLabel(x.e.start_time) : '하루 종일';
+      return '<a class="hc-row k-' + (x.b ? 'bday' : x.e.kind) + '" href="#/calendar?d=' + s + '"><span class="hc-d">' + (s === today ? '오늘' : s === tomorrow ? '내일' : short(s)) + '</span><u></u><b>' + (x.b ? esc(x.b.name) + '님' : esc(x.e.title)) + '</b><small>' + side + '</small></a>';
+    }).join('');
+  }
+  function homeHTML() {
+    var p = App.profile(); if (!p || p.status !== 'active') return '';
+    var today = U.ymd(new Date());
+    return '<section class="container home-cal"><div class="hc"><div class="hc-top"><h2>' + +today.slice(5, 7) + '월</h2><a href="#/calendar" class="more">달력 보기 ' + icon('chevron-right') + '</a></div><div class="hc-grid">' + miniHTML([], today) + '</div><div class="hc-next" aria-label="다가오는 일정"></div></div></section>';
+  }
+  async function mountHome(root, alive) {
+    var box = root.querySelector('.hc'); if (!box) return;
+    var today = U.ymd(new Date()), to = str(num(today) + 40), next = box.querySelector('.hc-next');
+    try {
+      var from = today.slice(0, 8) + '01', d = await App.api.calendar.range(from, to); if (!alive()) return;
+      var items = itemsOf(d, from, to);
+      box.querySelector('.hc-grid').innerHTML = miniHTML(items, today); next.innerHTML = nextHTML(items, today);
+    } catch (e) { if (alive()) next.innerHTML = '<div class="hc-none">일정을 불러오지 못했어요</div>'; }
+  }
+
   /* ---------- 생일 입력 칸 (회원가입 · MY · 달력에서 함께 씀) ---------- */
   window.Calendar = {
+    homeHTML: homeHTML, mountHome: mountHome,
     bdayHTML: function (value, open, required) {
       var p = (value || '-').split('-'), opt = function (n, cur, u, word) { var h = '<option value="">' + word + '</option>'; for (var i = 1; i <= n; i++) h += '<option value="' + U.pad(i) + '"' + (U.pad(i) === cur ? ' selected' : '') + '>' + i + u + '</option>'; return h; };
       return '<div class="field"><span>생일' + (required ? ' <em>*</em>' : '') + '</span><div class="bday"><select name="bm" aria-label="태어난 달">' + opt(12, p[0], '월', '월') + '</select><select name="bd" aria-label="태어난 날">' + opt(31, p[1], '일', '일') + '</select></div></div>' +
