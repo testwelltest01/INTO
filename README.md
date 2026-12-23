@@ -201,7 +201,7 @@ js/push.js              휴대폰 알림 켜기·끄기
 js/prayer.js            기도제목, 개인별 기도 알림 설정
 js/tree.js              기도나무, 성경책장
 js/calendar.js          달력(일정·생일), 생일 입력 칸
-js/game.js              공룡 점프 게임(동전 상점, 포인트), 순위
+js/game.js              공룡 점프 게임(동전 상점, 포인트), 순위. 버벅이면 #/game?fps=1 로 열어 측정값 확인
 js/animals.js           게임 동물 스킨 그림과 값
 js/videos.js            실시간 예배 현황, 유튜브 채널의 영상 목록
 js/scores.js            찬양팀 콘티·악보 목록, 악보 뷰어, 악보 나누기, 콘티 편집
