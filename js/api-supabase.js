@@ -124,6 +124,7 @@ window.createSupabaseApi = function (DEFAULTS, cfg) {
         ok(await sb.from('prayers').delete().eq('user_id', state.user.id)); // 기도제목은 남기지 않음
         ok(await sb.from('prayer_reminders').delete().eq('user_id', state.user.id));
         ok(await sb.from('game_scores').delete().eq('user_id', state.user.id));
+        ok(await sb.from('game_wallets').delete().eq('user_id', state.user.id));
         ok(await sb.from('prayer_checks').delete().eq('user_id', state.user.id));
         ok(await sb.from('bible_reads').delete().eq('user_id', state.user.id));
         ok(await sb.from('profiles').update({ status: 'withdrawn', name: '탈퇴한 회원', phone: null, birthday: null }).eq('id', state.user.id));
@@ -192,7 +193,10 @@ window.createSupabaseApi = function (DEFAULTS, cfg) {
     // 공룡 점프 순위: 점수는 DB 함수로만 올라가고, 개인 최고점보다 낮으면 무시됨
     game: {
       ranks: async function () { return ok(await sb.rpc('game_ranks')) || []; },
-      submit: async function (score) { needMember(); return ok(await sb.rpc('game_submit', { p_score: score })); },
+      // 한 판이 끝날 때: { best, gained, points }. 같은 판을 다시 보내도 포인트는 한 번만 쌓임
+      finish: async function (run, score) { needMember(); return ok(await sb.rpc('game_finish', { p_run: run, p_score: score })); },
+      wallet: async function () { needMember(); return ok(await sb.rpc('game_wallet')); },
+      skin: async function (id, buy) { needMember(); return ok(await sb.rpc('game_skin', { p_skin: id, p_buy: !!buy })); },
       remove: async function (userId) { ok(await sb.from('game_scores').delete().eq('user_id', userId)); }
     },
 
