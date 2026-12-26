@@ -1,6 +1,6 @@
 /* =====================================================================
  * 찬양팀 악보 + 콘티
- *  - 찬양팀(관리자 지정) + 관리자만 열람, 업로드는 관리자만
+ *  - 로그인한 성도 모두 열람, 만들기·수정·업로드는 찬양팀(관리자 지정) + 관리자, 삭제는 관리자만
  *  - 악보 라이브러리: 곡 하나 = PDF 원본 또는 페이지 이미지 묶음
  *  - 여러 곡이 든 PDF → 페이지를 그림으로 잘라 곡별로 나누고 이름 붙이기 (제목 자동 인식)
  *  - 콘티: 날짜별 곡 순서(끌어서 정렬), 곡마다 이번 키·메모
@@ -173,8 +173,8 @@
     return (sl.items || []).map(function (it, i) { return { item: it, score: map[String(it.score_id)], i: i }; }).filter(function (e) { return e.score; });
   }
   function keyOf(e) { return (e.item && e.item.key) || e.score.song_key || ''; }
-  function noTeam() {
-    return '<div class="card login-card">' + icon('lock') + '<p><b>찬양팀만 볼 수 있어요</b></p><p class="muted small">찬양팀이라면 관리자에게 "찬양팀 지정"을 요청해 주세요.</p></div>';
+  function notMember() {
+    return '<div class="card login-card">' + icon('lock') + '<p><b>승인된 성도만 볼 수 있어요</b></p><p class="muted small">관리자가 가입을 승인하면 볼 수 있어요.</p></div>';
   }
   function pickFiles(multiple, accept) {
     return new Promise(function (resolve) {
@@ -195,7 +195,7 @@
    *  찬양팀 화면: 콘티 | 전체 악보
    * ===================================================================== */
   App.route('/scores', async function (ctx) {
-    if (!App.inTeam('worship')) { ctx.el.innerHTML = App.pageHead('찬양팀 악보') + '<section class="container narrow">' + noTeam() + '</section>'; return; }
+    if (!App.isMember()) { ctx.el.innerHTML = App.pageHead('찬양팀 콘티·악보') + '<section class="container narrow">' + notMember() + '</section>'; return; }
     var r = await Promise.all([App.api.scores.list(), App.api.setlists.list()]);
     if (!ctx.alive()) return;
     var scores = r[0], map = byId(scores), sets = sortSetlists(r[1]);
@@ -214,10 +214,11 @@
     function drawSets() {
       var past = sets.filter(function (s) { return s.worship_date < t; });
       var shown = upcoming.concat(showPast ? past : past.slice(0, upcoming.length ? 2 : 4));
-      if (!sets.length) return '<div class="empty">아직 올라온 콘티가 없어요.<br><small>관리자가 콘티를 만들면 여기에 순서대로 보여요.</small></div>';
+      if (!sets.length) return '<div class="empty">아직 올라온 콘티가 없어요.<br><small>찬양팀이 콘티를 만들면 여기에 순서대로 보여요.</small></div>';
       return shown.map(function (sl) {
         var es = entries(sl, map);
         return '<section class="score-group"><div class="sg-head"><h2>' + setTitleHTML(sl, nextId) + '</h2>' +
+          (App.canEditScores() ? '<a class="btn btn-sm btn-ghost" href="#/admin/setlists/' + sl.id + '">' + icon('edit') + '수정</a>' : '') +
           (es.length ? '<button class="btn btn-sm btn-ghost" data-save-set="' + sl.id + '">' + icon('download') + '오프라인 저장</button>' : '') + '</div>' +
           (sl.memo ? '<p class="sl-memo">' + U.text(sl.memo) + '</p>' : '') +
           '<div class="list-card">' + (es.length ? es.map(function (e, n) { return row(e, '#/scores/' + e.score.id + '?set=' + sl.id + '&i=' + e.i, n + 1); }).join('') : '<div class="empty sm">곡이 아직 없어요.</div>') + '</div></section>';
@@ -244,19 +245,19 @@
         };
       });
     }
-    ctx.el.innerHTML = App.pageHead('찬양팀 악보', '콘티 순서대로 보기 · 한 번 연 악보는 이 기기에 저장돼요') +
+    ctx.el.innerHTML = App.pageHead('찬양팀 콘티·악보', '콘티 순서대로 보기 · 한 번 연 악보는 이 기기에 저장돼요') +
       '<section class="container narrow">' +
       '<nav class="seg-tabs plain"><a href="#/scores" data-tab="sets">콘티</a><a href="#/scores?tab=all" data-tab="all">전체 악보 <small class="muted">' + scores.length + '</small></a></nav>' +
       '<input class="search score-search" type="search" placeholder="곡 제목·아티스트·키 검색" id="score-q">' +
       '<div id="score-body"></div>' +
-      (App.isAdmin() ? '<a class="btn btn-ghost btn-block" href="#/admin/scores">' + icon('settings') + '콘티·악보 관리</a>' : '') + '</section>';
+      (App.canEditScores() ? '<a class="btn btn-ghost btn-block" href="#/admin/scores">' + icon('edit') + '콘티·악보 수정</a>' : '') + '</section>';
     U.$$('[data-tab]', ctx.el).forEach(function (a) { a.onclick = function (e) { e.preventDefault(); tab = a.dataset.tab; history.replaceState(null, '', a.getAttribute('href')); draw(); }; });
     U.$('#score-q', ctx.el).oninput = U.debounce(function (e) { q = e.target.value.trim().toLowerCase(); draw(); }, 120);
     draw();
     // 이 기기에 저장된 악보 표시
     await Promise.all(scores.map(function (s) { return Scores.isCached(s).then(function (v) { cached[s.id] = v; }); }));
     if (ctx.alive() && scores.some(function (s) { return cached[s.id]; })) draw();
-  }, { title: '찬양팀 악보', auth: true });
+  }, { title: '찬양팀 콘티·악보', auth: true });
 
   /* =====================================================================
    *  악보 보기 (PDF 또는 페이지 이미지)
@@ -300,7 +301,7 @@
   }
 
   App.route('/scores/:id', async function (ctx) {
-    if (!App.inTeam('worship')) { ctx.el.innerHTML = '<section class="container narrow">' + noTeam() + '</section>'; return; }
+    if (!App.isMember()) { ctx.el.innerHTML = '<section class="container narrow">' + notMember() + '</section>'; return; }
     var setId = ctx.query.set || '';
     var r = await Promise.all([App.api.scores.get(ctx.params.id), setId ? App.api.scores.list() : null, setId ? App.api.setlists.get(setId).catch(function () { return null; }) : null]);
     if (!ctx.alive()) return;
@@ -526,7 +527,7 @@
       var s = await makeSource(row);
       if (destroyed) { s.destroy(); return; }
       src = s;
-      if (!row.page_count && App.isAdmin()) App.api.scores.save({ id: row.id, page_count: src.n }).catch(function () { });
+      if (!row.page_count && App.canEditScores()) App.api.scores.save({ id: row.id, page_count: src.n }).catch(function () { });
       await renderAll();
       if (seq[idx + 1]) Scores.saveOffline(seq[idx + 1].score).catch(function () { });   // 다음 곡 미리 받아 두기
     } catch (e) {
@@ -947,7 +948,7 @@
   }
 
   /* =====================================================================
-   *  관리자: 콘티 관리 | 악보 라이브러리
+   *  찬양팀·관리자: 콘티 관리 | 악보 라이브러리
    * ===================================================================== */
   App.route('/admin/scores', async function (ctx) {
     var r = await Promise.all([App.api.scores.list(), App.api.setlists.list()]);
@@ -972,7 +973,7 @@
             '<div class="slc-acts">' + (es.length ? '<a class="btn btn-sm btn-ghost" href="#/scores/' + es[0].score.id + '?set=' + sl.id + '&i=' + es[0].i + '">' + icon('eye') + '보기</a>' : '') +
               '<a class="btn btn-sm btn-ghost" href="#/admin/setlists/' + sl.id + '">' + icon('edit') + '순서·수정</a>' +
               '<button class="btn btn-sm btn-ghost" data-copy="' + sl.id + '">복사</button>' +
-              '<button class="icon-btn danger-text" data-del-set="' + sl.id + '" aria-label="콘티 삭제">' + icon('trash') + '</button></div></section>';
+              (App.isAdmin() ? '<button class="icon-btn danger-text" data-del-set="' + sl.id + '" aria-label="콘티 삭제">' + icon('trash') + '</button>' : '') + '</div></section>';
         }).join('') : '<div class="empty">아직 콘티가 없어요.<br><small>예배 날짜를 정하고 곡을 골라 순서를 정해 보세요.</small></div>');
     }
     function drawLib() {
@@ -990,7 +991,7 @@
             '<td data-label="쪽">' + (s.page_count || filesOf(s).length || '-') + (s.pages && s.pages.length ? ' <span class="chip">이미지</span>' : ' <span class="chip">PDF</span>') + '</td>' +
             '<td data-label="유튜브"><button type="button" class="yt-set' + (s.youtube_url ? ' has' : '') + '" data-yt-edit="' + s.id + '">' + SVG.yt + (s.youtube_url ? '있음' : '넣기') + '</button></td>' +
             '<td data-label="콘티">' + (u ? u + '곳' : '-') + '</td>' +
-            '<td data-label=""><div class="row-tools"><a class="btn btn-sm btn-ghost" href="#/scores/' + s.id + '">보기</a><button class="btn btn-sm btn-ghost" data-edit="' + s.id + '">수정</button><button class="icon-btn danger-text" data-del="' + s.id + '" aria-label="삭제">' + icon('trash') + '</button></div></td></tr>';
+            '<td data-label=""><div class="row-tools"><a class="btn btn-sm btn-ghost" href="#/scores/' + s.id + '">보기</a><button class="btn btn-sm btn-ghost" data-edit="' + s.id + '">수정</button>' + (App.isAdmin() ? '<button class="icon-btn danger-text" data-del="' + s.id + '" aria-label="삭제">' + icon('trash') + '</button>' : '') + '</div></td></tr>';
         }).join('') : '<tr><td colspan="7"><div class="empty sm">' + (q ? '검색 결과가 없어요.' : '아직 올린 악보가 없어요.') + '</div></td></tr>') +
         '</tbody></table></div></div></section>';
     }
@@ -1036,14 +1037,14 @@
     }
     ctx.el.innerHTML =
       '<div class="toolbar as-top"><nav class="tabs-line" style="margin:0;border:0"><a href="#/admin/scores" data-tab="sets">콘티 관리</a><a href="#/admin/scores?tab=lib" data-tab="lib">악보 라이브러리 <small class="muted">' + scores.length + '</small></a></nav>' +
-      '<div class="tb-right"><a class="btn btn-ghost btn-sm" href="#/admin/members?team=worship">' + icon('users') + '찬양팀 명단</a><a class="btn btn-ghost btn-sm" href="#/scores">' + icon('eye') + '찬양팀 화면 보기</a></div></div>' +
+      '<div class="tb-right">' + (App.isAdmin() ? '<a class="btn btn-ghost btn-sm" href="#/admin/members?team=worship">' + icon('users') + '찬양팀 명단</a>' : '') + '<a class="btn btn-ghost btn-sm" href="#/scores">' + icon('eye') + '보기 화면</a></div></div>' +
       '<div id="as-body"></div>';
     U.$$('[data-tab]', ctx.el).forEach(function (a) { a.onclick = function (e) { e.preventDefault(); tab = a.dataset.tab; history.replaceState(null, '', a.getAttribute('href')); draw(); }; });
     draw();
-  }, { title: '찬양팀 콘티·악보', admin: true });
+  }, { title: '찬양팀 콘티·악보', admin: true, team: 'worship' });
 
   /* =====================================================================
-   *  관리자: 콘티 만들기·순서 정하기
+   *  찬양팀·관리자: 콘티 만들기·순서 정하기
    * ===================================================================== */
   App.route('/admin/setlists/:id', async function (ctx) {
     var isNew = ctx.params.id === 'new';
@@ -1070,13 +1071,13 @@
     ctx.el.innerHTML =
       '<div class="toolbar"><div class="tb-left"><a class="btn btn-ghost btn-sm" href="#/admin/scores">' + icon('chevron-left') + '콘티 목록</a>' +
         '<span class="chip chip-warn" id="sl-dirty" style="display:none">저장하지 않은 변경</span></div>' +
-        '<div class="tb-right">' + (isNew ? '' : '<a class="btn btn-ghost btn-sm" href="#/scores">' + icon('eye') + '찬양팀 화면</a>') +
+        '<div class="tb-right">' + (isNew ? '' : '<a class="btn btn-ghost btn-sm" href="#/scores">' + icon('eye') + '보기 화면</a>') +
         '<button class="btn btn-primary" data-save-sl>' + icon('check') + '저장</button></div></div>' +
       '<div class="two-col sl-cols">' +
         '<section class="panel"><div class="panel-head"><h2>콘티 정보</h2></div><div class="panel-body form">' +
           '<label class="field"><span>예배 날짜 <em>*</em></span><input type="date" id="sl-date" value="' + esc(sl.worship_date || '') + '" required></label>' +
           '<label class="field"><span>이름 <small class="muted">(선택)</small></span><input id="sl-title" value="' + esc(sl.title || '') + '" placeholder="예) 주일 예배, 수련회 둘째 날"></label>' +
-          '<label class="field"><span>진행 메모 <small class="muted">(찬양팀에게 보여요)</small></span><textarea id="sl-memo" rows="4" placeholder="예) 2곡 끝나고 기도, 마지막 곡 후렴 2번">' + esc(sl.memo || '') + '</textarea></label>' +
+          '<label class="field"><span>진행 메모 <small class="muted">(성도 모두에게 보여요)</small></span><textarea id="sl-memo" rows="4" placeholder="예) 2곡 끝나고 기도, 마지막 곡 후렴 2번">' + esc(sl.memo || '') + '</textarea></label>' +
         '</div></section>' +
         '<section class="panel"><div class="panel-head"><h2>곡 순서 <span class="muted small" id="sl-count" style="margin-left:4px"></span></h2>' +
           '<div class="row-tools"><button class="btn btn-sm btn-ghost" data-add-lib>' + icon('plus') + '라이브러리에서 추가</button><button class="btn btn-sm btn-ghost" data-add-up>' + icon('plus') + 'PDF·사진 올려서 추가</button></div></div>' +
@@ -1208,5 +1209,5 @@
     U.$$('[data-save-sl]', ctx.el).forEach(function (b) { b.onclick = save; });
     drawList();
     setDirty(dirty);
-  }, { title: '콘티 만들기', admin: true });
+  }, { title: '콘티 만들기', admin: true, team: 'worship' });
 })();

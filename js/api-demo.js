@@ -86,6 +86,7 @@ window.createDemoApi = function (DEFAULTS) {
   function isMember() { var p = me(); return !!(p && p.status === 'active'); }
   function inTeam(t) { var p = me(); return !!(p && p.status === 'active' && (p.role === 'admin' || (p.teams || []).indexOf(t) >= 0)); }
   function needAdmin() { if (!isAdmin()) throw new Error('관리자만 할 수 있어요.'); }
+  function needTeam() { if (!inTeam('worship')) throw new Error('찬양팀과 관리자만 할 수 있어요.'); }
   function needMember() {
     var p = me();
     if (!p) throw new Error('로그인이 필요해요.');
@@ -544,12 +545,12 @@ window.createDemoApi = function (DEFAULTS) {
 
     scores: {
       list: async function () {
-        if (!inTeam('worship')) return [];
+        if (!isMember()) return [];
         return clone((load().scores || []).slice().sort(function (a, b) { return a.title < b.title ? -1 : a.title > b.title ? 1 : 0; }));
       },
-      get: async function (id) { if (!inTeam('worship')) throw new Error('찬양팀만 볼 수 있어요.'); var r = find('scores', id); if (!r) throw new Error('악보를 찾을 수 없어요.'); return clone(r); },
+      get: async function (id) { needMember(); var r = find('scores', id); if (!r) throw new Error('악보를 찾을 수 없어요.'); return clone(r); },
       save: async function (o) {
-        needAdmin(); var d = load(); d.scores = d.scores || []; var r;
+        needTeam(); var d = load(); d.scores = d.scores || []; var r;
         if (o.id) { r = find('scores', o.id); Object.assign(r, o, { updated_at: now() }); }
         else { r = Object.assign({ sort_order: 0, pages: [] }, o, { id: nextId('scores'), created_at: now() }); d.scores.push(r); }
         persist(); return clone(r);
@@ -562,7 +563,7 @@ window.createDemoApi = function (DEFAULTS) {
         persist();
       },
       uploadFile: async function (file) {
-        needAdmin();
+        needTeam();
         if (file.size > 2.5 * 1024 * 1024) throw new Error('데모 모드에서는 2.5MB 이하 PDF만 올릴 수 있어요. (실제 운영에서는 30MB까지)');
         var d = load(); d.score_files = d.score_files || {};
         var path = 'demo/' + U.uid() + '.pdf';
@@ -571,7 +572,7 @@ window.createDemoApi = function (DEFAULTS) {
       },
       // 페이지 이미지 한 장 (여러 곡 PDF를 나눈 경우)
       uploadImage: async function (blob, path) {
-        needAdmin();
+        needTeam();
         var d = load(); d.score_files = d.score_files || {};
         path = 'demo/' + path;
         d.score_files[path] = await U.blobToDataURL(blob);
@@ -581,7 +582,7 @@ window.createDemoApi = function (DEFAULTS) {
       removeFiles: async function (paths) { var d = load(); if (d.score_files) { (paths || []).forEach(function (p) { delete d.score_files[p]; }); persist(); } },
       removeFile: async function (path) { return api.scores.removeFiles([path]); },
       fetchBlob: async function (path) {
-        if (!inTeam('worship')) throw new Error('찬양팀만 볼 수 있어요.');
+        needMember();
         var url = (load().score_files || {})[path]; if (!url) throw new Error('파일을 찾을 수 없어요.');
         return (await fetch(url)).blob();
       },
@@ -591,12 +592,12 @@ window.createDemoApi = function (DEFAULTS) {
     // 콘티: 날짜별 곡 순서
     setlists: {
       list: async function () {
-        if (!inTeam('worship')) return [];
+        if (!isMember()) return [];
         return clone((load().setlists || []).slice().sort(byDesc('worship_date')));
       },
-      get: async function (id) { if (!inTeam('worship')) throw new Error('찬양팀만 볼 수 있어요.'); var d = load(); d.setlists = d.setlists || []; var r = find('setlists', id); if (!r) throw new Error('콘티를 찾을 수 없어요.'); return clone(r); },
+      get: async function (id) { needMember(); var d = load(); d.setlists = d.setlists || []; var r = find('setlists', id); if (!r) throw new Error('콘티를 찾을 수 없어요.'); return clone(r); },
       save: async function (o) {
-        needAdmin(); var d = load(); d.setlists = d.setlists || []; var r;
+        needTeam(); var d = load(); d.setlists = d.setlists || []; var r;
         if (!o.id && !o.worship_date) throw new Error('콘티 날짜를 정해 주세요.');
         if (o.id) { r = find('setlists', o.id); Object.assign(r, o, { updated_at: now() }); }
         else { r = Object.assign({ title: '', memo: '', items: [] }, o, { id: nextId('setlists'), created_at: now(), updated_at: now() }); d.setlists.push(r); }

@@ -144,7 +144,7 @@
           '<button class="btn btn-sm btn-ghost" data-edit>' + icon('edit') + '수정</button>' +
         '</div>' +
         (p.status === 'pending' ? App.pendingNotice() : '') +
-        (App.inTeam('worship') ? '<a class="admin-entry team" href="#/scores">' + icon('music') + '<div><b>찬양팀 악보</b><span>콘티별 악보를 페이지별로 크게 보기</span></div>' + icon('chevron-right') + '</a>' : '') +
+        (App.isMember() ? '<a class="admin-entry team" href="#/scores">' + icon('music') + '<div><b>찬양팀 콘티·악보</b><span>콘티별 악보를 페이지별로 크게 보기</span></div>' + icon('chevron-right') + '</a>' : '') +
         (App.isAdmin() ? '<a class="admin-entry" href="#/admin">' + icon('settings') + '<div><b>관리자 페이지</b><span>질문·소식·회원·문의 관리 (PC 화면 권장)</span></div>' + icon('chevron-right') + '</a>' : '') +
 
         '<div data-push></div>' + (p.status === 'active' ? '<div data-remind></div>' : '') +

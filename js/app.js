@@ -18,9 +18,11 @@
   App.isLoggedIn = function () { return !!App.session; };
   App.isMember = function () { var p = App.profile(); return !!(p && p.status === 'active'); };
   App.isAdmin = function () { var p = App.profile(); return !!(p && p.role === 'admin' && p.status === 'active'); };
+  App.canEditScores = function () { return App.inTeam('worship'); };   // 콘티·악보 만들기·수정: 찬양팀 + 관리자 (DB 정책 015 와 같게)
 
   /* ---------- 라우팅 ---------- */
   // App.route('/news/:id', handler, { admin: true, auth: true, title: '...' })
+  //  team: 'worship' 을 admin 과 함께 쓰면 그 팀도 들어올 수 있음
   App.route = function (pattern, handler, opts) {
     var keys = [];
     var re = new RegExp('^' + pattern.replace(/\/:(\w+)/g, function (_, k) { keys.push(k); return '/([^/]+)'; }) + '/?$');
@@ -65,7 +67,7 @@
 
     var o = match.opts;
     if ((o.auth || o.admin) && !App.isLoggedIn()) { App.go('/login?next=' + encodeURIComponent(path), true); return; }
-    if (o.admin && !App.isAdmin()) { U.toast('관리자만 접근할 수 있어요.', 'error'); App.go('/', true); return; }
+    if (o.admin && !App.isAdmin() && !(o.team && App.inTeam(o.team))) { U.toast('관리자만 접근할 수 있어요.', 'error'); App.go('/', true); return; }
 
     App.mountShell(o.admin ? 'admin' : 'public');
     var el = App.shell === 'admin' ? $('#admin-view') : $('#view');
@@ -136,7 +138,7 @@
         App.demoBanner() +
         '<div class="admin">' +
           '<aside class="admin-side" id="admin-side">' +
-            '<a href="#/admin" class="admin-brand"><img src="assets/logo-light.png" alt=""><span>관리자</span></a>' +
+            '<a href="#/admin' + (App.isAdmin() ? '' : '/scores') + '" class="admin-brand"><img src="assets/logo-light.png" alt=""><span>' + (App.isAdmin() ? '관리자' : '찬양팀') + '</span></a>' +
             '<nav class="admin-nav">' + App.adminNavHTML() + '</nav>' +
             '<div class="admin-side-foot">' +
               '<a href="#/" class="admin-link">' + icon('home') + '<span>사이트로 돌아가기</span></a>' +
@@ -177,6 +179,7 @@
       ['/admin/content', 'edit', '사이트 콘텐츠'],
       ['/admin/settings', 'settings', '설정']
     ];
+    if (!App.isAdmin()) items = items.filter(function (n) { return n[0] === '/admin/scores'; });   // 찬양팀은 콘티·악보만
     return items.map(function (n) {
       return '<a href="#' + n[0] + '" data-nav="' + n[0] + '" class="admin-link">' + icon(n[1]) + '<span>' + n[2] + '</span><em class="badge" data-badge="' + n[0] + '"></em></a>';
     }).join('');
@@ -254,7 +257,8 @@
         PUBLIC_NAV.map(function (n) { return '<a href="#' + n[0] + '" data-nav="' + n[0] + '">' + n[1] + '</a>'; }).join('') + '</div>' +
       '<div class="drawer-group"><div class="drawer-label">함께하기</div>' +
         APP_NAV.map(function (n) { return '<a href="#' + n[0] + '" data-nav="' + n[0] + '">' + n[1] + '</a>'; }).join('') + '</div>' +
-      (App.inTeam && App.inTeam('worship') ? '<div class="drawer-group"><div class="drawer-label">찬양팀</div><a href="#/scores" data-nav="/scores">' + icon('music') + ' 찬양팀 악보</a></div>' : '') +
+      '<div class="drawer-group"><div class="drawer-label">찬양팀</div><a href="#/scores" data-nav="/scores">' + icon('music') + ' 콘티·악보 보기</a>' +
+        (App.canEditScores() ? '<a href="#/admin/scores">' + icon('edit') + ' 콘티·악보 수정</a>' : '') + '</div>' +
       (App.isAdmin() ? '<div class="drawer-group"><a href="#/admin" class="drawer-admin">' + icon('settings') + ' 관리자 페이지</a></div>' : '') +
       '<div class="drawer-group">' +
         (App.canInstall() ? '<button class="drawer-install" data-install>' + icon('install') + ' 앱 설치 (홈 화면에 추가)</button>' : '') +

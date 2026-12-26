@@ -16,6 +16,7 @@ window.createSupabaseApi = function (DEFAULTS, cfg) {
   function redirectURL() { return location.origin + location.pathname; }
   function thisSunday() { return U.sundayOf(new Date()); }
   function isAdmin() { return !!(state.profile && state.profile.role === 'admin' && state.profile.status === 'active'); }
+  function canEditScores() { return isAdmin() || (isMember() && (state.profile.teams || []).indexOf('worship') >= 0); }
   function isMember() { return !!(state.profile && state.profile.status === 'active'); }
   function needMember() {
     if (!state.user) throw new Error('로그인이 필요해요.');
@@ -415,7 +416,7 @@ window.createSupabaseApi = function (DEFAULTS, cfg) {
       },
       get: async function (id) {
         var r = ok(await sb.from('scores').select('*').eq('id', id).maybeSingle());
-        if (!r) throw new Error('악보를 찾을 수 없어요. (찬양팀만 볼 수 있어요)'); return r;
+        if (!r) throw new Error('악보를 찾을 수 없어요.'); return r;
       },
       save: function (o) { return saveRow('scores', o); },
       remove: async function (id) {
@@ -425,14 +426,14 @@ window.createSupabaseApi = function (DEFAULTS, cfg) {
         if (paths.length) await sb.storage.from('scores').remove(paths);
       },
       uploadFile: async function (file) {
-        if (!isAdmin()) throw new Error('악보는 관리자만 올릴 수 있어요.');
+        if (!canEditScores()) throw new Error('악보는 찬양팀과 관리자만 올릴 수 있어요.');
         if (file.size > 30 * 1024 * 1024) throw new Error('30MB 이하 PDF만 올릴 수 있어요.');
         var d = new Date(), path = d.getFullYear() + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.pdf';
         ok(await sb.storage.from('scores').upload(path, file, { contentType: 'application/pdf', cacheControl: '3600', upsert: false }));
         return { path: path, size: file.size, name: file.name };
       },
       uploadImage: async function (blob, path) {
-        if (!isAdmin()) throw new Error('악보는 관리자만 올릴 수 있어요.');
+        if (!canEditScores()) throw new Error('악보는 찬양팀과 관리자만 올릴 수 있어요.');
         ok(await sb.storage.from('scores').upload(path, blob, { contentType: blob.type || 'image/jpeg', cacheControl: '31536000', upsert: false }));
         return path;
       },
@@ -449,7 +450,7 @@ window.createSupabaseApi = function (DEFAULTS, cfg) {
       },
       get: async function (id) {
         var r = ok(await sb.from('setlists').select('*').eq('id', id).maybeSingle());
-        if (!r) throw new Error('콘티를 찾을 수 없어요. (찬양팀만 볼 수 있어요)'); return r;
+        if (!r) throw new Error('콘티를 찾을 수 없어요.'); return r;
       },
       save: function (o) {
         if (!o.id && !o.worship_date) return Promise.reject(new Error('콘티 날짜를 정해 주세요.'));

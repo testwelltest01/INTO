@@ -42,7 +42,7 @@
             (cur.questions && cur.questions.length ? '<div class="wq-first">Q1. ' + esc(cur.questions[0]) + '</div>' : '') +
             '<div class="wq-cta">나눔 남기기 ' + icon('chevron-right') + '</div></a>'
           : '<a class="wq-card wq-empty" href="#/q"><div class="wq-label">' + icon('book') + '이번 주 나눔</div><div class="wq-title">곧 이번 주 나눔지가 올라와요</div><div class="wq-cta">지난 나눔 보기 ' + icon('chevron-right') + '</div></a>') +
-        (App.inTeam && App.inTeam('worship') ? '<a class="team-mini" href="#/scores">' + icon('music') + '<span><b>찬양팀 악보</b><small>이번 주 콘티 보기</small></span>' + icon('chevron-right') + '</a>' : '') +
+        (App.isMember() ? '<a class="team-mini" href="#/scores">' + icon('music') + '<span><b>찬양팀 콘티</b><small>이번 주 콘티·악보 보기</small></span>' + icon('chevron-right') + '</a>' : '') +
         '<a class="worship-mini" href="#/worship">' +
           '<div class="wm-head">' + icon('calendar') + '주일 예배</div>' +
           w.times.map(function (t) { return '<div class="wm-row"><b>' + esc(t.time) + '</b><span>' + esc(t.name) + '</span></div>'; }).join('') +
