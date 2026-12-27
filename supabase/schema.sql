@@ -1042,7 +1042,8 @@ end $$;
 create table if not exists public.game_scores (
   user_id      uuid primary key references public.profiles (id) on delete cascade,
   best         integer not null check (best between 1 and 99999),
-  achieved_at  timestamptz not null default now()               -- 그 점수를 낸 때
+  achieved_at  timestamptz not null default now(),              -- 그 점수를 낸 때
+  skin         text                                             -- 그 점수를 낸 동물. 공룡은 'dino', 비어 있으면 모름
 );
 alter table public.game_scores enable row level security;
 revoke all on public.game_scores from anon, authenticated;
@@ -1059,14 +1060,14 @@ begin
   if not public.is_member() then raise exception '승인된 성도만 순위에 올릴 수 있어요.'; end if;
   if p_score is null or p_score not between 1 and 99999 then raise exception '점수가 올바르지 않아요.'; end if;
   insert into public.game_scores as g (user_id, best) values (auth.uid(), p_score)
-  on conflict (user_id) do update set best = excluded.best, achieved_at = now() where g.best < excluded.best;
+  on conflict (user_id) do update set best = excluded.best, achieved_at = now(), skin = null where g.best < excluded.best;
   return (select best from public.game_scores where user_id = auth.uid());
 end $$;
 
 -- 순위표: 50등까지 + 나. 같은 점수는 같은 등수 (승인된 성도만 볼 수 있음)
 create or replace function public.game_ranks()
 returns jsonb language sql stable security definer set search_path = public as $$
-  select coalesce(jsonb_agg(jsonb_build_object('rank', r.rank, 'name', r.name, 'best', r.best, 'mine', r.user_id = auth.uid(),
+  select coalesce(jsonb_agg(jsonb_build_object('rank', r.rank, 'name', r.name, 'best', r.best, 'skin', r.skin, 'mine', r.user_id = auth.uid(),
     'user_id', case when public.is_admin() then r.user_id end) order by r.rank, r.achieved_at), '[]'::jsonb)
   from (
     select s.*, p.name, rank() over (order by s.best desc) as rank
@@ -1331,15 +1332,20 @@ returns jsonb language sql stable security definer set search_path = public as $
 $$;
 
 -- 한 판이 끝나면: 최고점을 올리고 포인트를 쌓음. 같은 판(p_run)을 다시 보내면 포인트는 그대로
-create or replace function public.game_finish(p_run uuid, p_score integer)
+create or replace function public.game_finish(p_run uuid, p_score integer, p_skin text default null)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
-  v_best integer; v_gain integer := 0; v_points integer; v_recent uuid[];
+  v_old integer; v_best integer; v_gain integer := 0; v_points integer; v_recent uuid[]; v_skins text[];
 begin
+  select s.best into v_old from public.game_scores s where s.user_id = auth.uid();
   v_best := public.game_submit(p_score);     -- 승인된 성도인지, 점수가 올바른지도 여기서 확인
   if p_run is null then raise exception '게임 기록이 올바르지 않아요.'; end if;
   insert into public.game_wallets (user_id) values (auth.uid()) on conflict (user_id) do nothing;
-  select w.points, w.recent into v_points, v_recent from public.game_wallets w where w.user_id = auth.uid() for update;
+  select w.points, w.recent, w.skins into v_points, v_recent, v_skins from public.game_wallets w where w.user_id = auth.uid() for update;
+  -- 최고점을 새로 낸 판이면 그때 쓴 동물도 남김 (공룡이거나 자기가 산 동물일 때만)
+  if p_score > coalesce(v_old, 0) and (p_skin = 'dino' or p_skin = any (v_skins)) then
+    update public.game_scores set skin = p_skin where user_id = auth.uid() and best = p_score;
+  end if;
   if not (p_run = any (v_recent)) then
     v_gain := p_score / 100;
     update public.game_wallets w set points = w.points + v_gain, recent = (array_prepend(p_run, w.recent))[1:30], updated_at = now()
@@ -1367,10 +1373,10 @@ begin
   return public.game_wallet();
 end $$;
 revoke all on function public.game_wallet() from public, anon;
-revoke all on function public.game_finish(uuid, integer) from public, anon;
+revoke all on function public.game_finish(uuid, integer, text) from public, anon;
 revoke all on function public.game_skin(text, boolean) from public, anon;
 grant execute on function public.game_wallet() to authenticated;
-grant execute on function public.game_finish(uuid, integer) to authenticated;
+grant execute on function public.game_finish(uuid, integer, text) to authenticated;
 grant execute on function public.game_skin(text, boolean) to authenticated;
 
 -- =====================================================================

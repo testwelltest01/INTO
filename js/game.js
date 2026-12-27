@@ -353,17 +353,17 @@
       var gain = App.isMember() ? Math.floor(s / 100) : 0;
       say(head, (gain ? '포인트 +' + gain + ' · ' : '') + again);
       if (!App.isMember() || (!gain && s <= mine)) return;
-      queue(s); var better = s > mine;
+      queue(s, skin || 'dino'); var better = s > mine;
       try { await send(); if (ctx.alive()) { zoo(); if (better) board(); } }
       catch (e) { console.warn(e); if (mode === 'over') say(head, '기록과 포인트는 다음에 열 때 올릴게요. ' + again); }
     }
-    function queue(s) { var key = RUNS + uid(); saveRuns(key, runs(key).concat({ id: uuid(), score: s })); }
+    function queue(s, who) { var key = RUNS + uid(); saveRuns(key, runs(key).concat({ id: uuid(), score: s, skin: who })); } // who: 그 판에 쓴 동물
     // 끝난 판을 하나씩 서버로. 끊기면 남겨 두었다가 다음에 다시 보냄
     function send() { return sending || (sending = flush().finally(function () { sending = null; })); }
     async function flush() {
       var key = RUNS + uid(), one, r;
       while ((one = runs(key)[0])) {
-        try { r = await App.api.game.finish(one.id, one.score); mine = Math.max(mine, r.best); if (purse) purse.points = r.points; }
+        try { r = await App.api.game.finish(one.id, one.score, one.skin); mine = Math.max(mine, r.best); if (purse) purse.points = r.points; }
         catch (e) { if (e.code !== 'P0001') throw e; console.warn(e); } // 서버가 받지 않는 기록은 버림
         saveRuns(key, runs(key).filter(function (x) { return x.id !== one.id; }));
       }
@@ -424,7 +424,7 @@
     on.forEach(function (x) { x[0].addEventListener(x[1], x[2]); });
     App.onLeave(function () {
       // 달리다가 나가도 거기까지의 점수와 포인트는 남김
-      if (/run|pause|shop/.test(mode) && g.score >= 100) { if (g.score > best) put(BEST, g.score); if (App.isMember()) { queue(g.score); send().catch(function (e) { console.warn(e); }); } }
+      if (/run|pause|shop/.test(mode) && g.score >= 100) { if (g.score > best) put(BEST, g.score); if (App.isMember()) { queue(g.score, skin || 'dino'); send().catch(function (e) { console.warn(e); }); } }
       mode = 'left'; cancelAnimationFrame(frame); on.forEach(function (x) { x[0].removeEventListener(x[1], x[2]); });
     });
 
@@ -449,10 +449,13 @@
       }
       if (!ctx.alive()) return;
       if (mine > best) { best = mine; put(BEST, best); if (mode !== 'run') draw(); }
+      var known = list.some(function (r) { return r.skin; });
       box.innerHTML = '<div class="answers-head"><h3>순위 <span class="muted">' + list.length + '</span></h3><span class="muted small">개인 최고점만 올라가요</span></div>' +
         (list.length ? '<ol class="list-card ranks">' + list.map(function (r) {
-          return '<li class="rank' + (r.mine ? ' me' : '') + '"><span class="rank-no' + (r.rank <= 3 ? ' top' : '') + '">' + r.rank + '</span><span class="rank-name">' + esc(r.name) + (r.mine ? ' <small class="chip">나</small>' : '') + '</span><b>' + r.best + '</b></li>';
+          var a = r.skin === 'dino' ? { name: '공룡' } : Animals.get(r.skin); // 예전 기록은 어떤 동물이었는지 몰라 비워 둠
+          return '<li class="rank' + (r.mine ? ' me' : '') + '"><span class="rank-no' + (r.rank <= 3 ? ' top' : '') + '">' + r.rank + '</span>' + (a ? '<canvas class="rank-face" data-face="' + r.skin + '" role="img" aria-label="' + a.name + '" title="' + a.name + '"></canvas>' : known ? '<span class="rank-face"></span>' : '') + '<span class="rank-name">' + esc(r.name) + (r.mine ? ' <small class="chip">나</small>' : '') + '</span><b>' + r.best + '</b></li>';
         }).join('') + '</ol>' : '<div class="empty sm">아직 기록이 없어요. 첫 기록을 남겨 보세요.</div>');
+      thumbs(box);
     }
 
     say('누르면 시작해요', touch ? '' : '스페이스바도 돼요'); pad.textContent = '시작'; fit();

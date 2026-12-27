@@ -743,6 +743,7 @@ span.pm-answer { cursor: default; }
 .rank.me { background: rgba(66, 59, 54, .06); }
 .rank-no { flex: none; min-width: 26px; height: 26px; border-radius: 99px; display: grid; place-items: center; font-size: .85rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .rank-no.top { background: var(--ink); color: var(--paper); }
+.rank-face { flex: none; width: 34px; height: 34px; }
 .rank-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rank b { font-variant-numeric: tabular-nums; }
 
