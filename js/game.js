@@ -13,7 +13,7 @@
   // 거리는 화면 크기와 상관없는 단위. 어떤 기기에서도 장애물이 보이는 거리와 빠르기가 같음
   var W = 460, H = 200, GROUND = 24, X = 30;
   var STEP = 1 / 120;                       // 계산하는 간격(초). 화면에서는 한 화면의 시간에 딱 맞게 조금 늘이거나 줄여 씀
-  var START = 270, MAX = 660, ACCEL = 3.2;  // 초당 거리, 빨라지는 정도
+  var START = 270, ACCEL = 3.2;  // 초당 거리, 빨라지는 정도 (끝없이 빨라짐)
   var GRAVITY = 2600, JUMP = 720, CUT = 420, MIN_H = 40;
   var MAX_SCORE = 99999;
   // 부딪히는 부분 [왼쪽, 아래, 오른쪽, 위] — 그림보다 조금 작게 해서 억울하지 않게
@@ -86,7 +86,7 @@
       dt = dt || STEP;
       if (g.over || g.open) return;
       g.time += dt; want -= dt; g.safe = Math.max(0, g.safe - dt);
-      g.speed = Math.min(MAX, g.speed + ACCEL * dt);
+      g.speed += ACCEL * dt;
       var v = g.speed * (g.fly > 0 ? 2 : 1);
       g.dist += v * dt; g.score = Math.min(MAX_SCORE, Math.floor(g.dist * 0.034));
       if (g.fly > 0) {
@@ -163,7 +163,7 @@
   var ART = Object.assign({ cloud: CLOUD, coin: COIN, hat1: HATS[0], hat2: HATS[1], hat3: HATS[2], flame0: FLAME[0], flame1: FLAME[1] }, SPRITE);
   // 빠르게 흘러가는 장애물은 연한 색으로: 진하면 화면마다 건너뛰는 것이 도드라져 끊겨 보이고 눈이 아픔
   [['small', 'L'], ['big', 'L'], ['bird1', 'B'], ['bird2', 'B']].forEach(function (a) { ART[a[0]] = ART[a[0]].map(function (r) { return r.replace(/#/g, a[1]); }); });
-  var BLUR = 0.7;   // 한 화면에 움직이는 거리의 몇 배만큼 번지게 할지 (0 이면 번지지 않음)
+  var BLUR = 0.7, BLUR_V = 660;   // 한 화면에 움직이는 거리의 몇 배만큼 번지게 할지 (0 이면 번지지 않음) / 이보다 빨라져도 더 번지지는 않음 (장애물이 흐려져 안 보이게 됨)
 
   /* ---------- 화면 ---------- */
   function uid() { return (App.session && App.session.user && App.session.user.id) || 'guest'; }
@@ -264,7 +264,7 @@
     }
     function num(n) { return ('0000' + n).slice(-5); }
     function draw() {
-      var floor = H - GROUND, i, x, n = mode === 'run' && !g.over ? Math.round(g.speed * (g.fly > 0 ? 2 : 1) * gap * k * BLUR) : 1;   // 멈춰 있을 때는 또렷하게
+      var floor = H - GROUND, i, x, n = mode === 'run' && !g.over ? Math.round(Math.min(BLUR_V, g.speed) * (g.fly > 0 ? 2 : 1) * gap * k * BLUR) : 1;   // 멈춰 있을 때는 또렷하게
       c.setTransform(k, 0, 0, k, 0, 0); c.imageSmoothingEnabled = true; c.fillStyle = paper; c.fillRect(0, 0, W, H); c.fillStyle = ink;
       for (i = 0; i < 3; i++) { x = ((i * 230 + 90 - g.dist * 0.12) % 690 + 690) % 690 - 60; flow('cloud', x, [40, 66, 28][i], 0.16); }
       c.fillRect(0, floor, W, 1.5);
