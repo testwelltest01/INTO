@@ -27,7 +27,6 @@
   var ITEMS = [
     { id: 'shield', name: '방어막 1회', icon: 'shield', price: 40, desc: '한 번 부딪혀도 괜찮아요 (최대 3개)' },
     { id: 'rocket', name: '로켓 출발', icon: 'rocket', price: 60, desc: '300점을 장애물 위로 날아가요' },
-    { id: 'jump2', name: '이중 점프', icon: 'double-up', price: 50, desc: '공중에서 한 번 더 뛰어요', until: true },
     { id: 'small', name: '꼬마 변신', icon: 'shrink', price: 40, desc: '몸이 작아져서 피하기 쉬워요', until: true },
     { id: 'slow', name: '숨 고르기', icon: 'clock', price: 30, desc: '달리는 속도를 20% 늦춰요' },
     { id: 'magnet', name: '동전 자석', icon: 'magnet', price: 30, desc: '가까운 동전이 끌려와요', until: true },
@@ -38,8 +37,8 @@
   window.DinoEngine = function (rand) {
     rand = rand || Math.random;
     var g = { w: W, h: H, ground: GROUND, x: X, y: 0, vy: 0, time: 0, dist: 0, speed: START, score: 0, over: false, obs: [],
-      coins: [], money: 0, shop: null, open: false, bought: {}, shield: 0, safe: 0, fly: 0, hat: 0, jump2: false, small: false, magnet: false, twice: false };
-    var next = 520, let_go = false, fast = false, want = 0, again = false, shopAt = SHOP_EVERY, coming = false;
+      coins: [], money: 0, shop: null, open: false, bought: {}, shield: 0, safe: 0, fly: 0, hat: 0, small: false, magnet: false, twice: false };
+    var next = 520, let_go = false, fast = false, want = 0, shopAt = SHOP_EVERY, coming = false;
 
     function spawn() {
       var r = rand(), kind = g.score >= 250 && r < 0.25 ? 'bird' : r < 0.62 ? 'small' : 'big', k = KIND[kind], n = 1;
@@ -76,9 +75,8 @@
     }
     g.jump = function () {
       if (g.fly > 0) return;
-      if (g.y > 0 && g.jump2 && !again) { again = true; g.vy = JUMP * 0.9; let_go = false; fast = false; want = 0; return; }
       if (g.y > 0) { want = 0.1; return; }
-      g.vy = JUMP; g.y = 0.01; let_go = false; fast = false; want = 0; again = false;
+      g.vy = JUMP; g.y = 0.01; let_go = false; fast = false; want = 0;
     };
     g.release = function () { let_go = true; };       // 짧게 누르면 낮게 뜀
     g.drop = function () { if (g.y > 0) fast = true; }; // 아래 화살표: 빨리 내려오기
