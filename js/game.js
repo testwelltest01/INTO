@@ -21,11 +21,11 @@
   var KIND = { small: { w: 16, h: 30 }, big: { w: 22, h: 44 }, bird: { w: 36, h: 24 } };
 
   /* ---------- 상점 ---------- */
-  var SHOP_EVERY = 1000, COIN_R = 7, MAX_SHIELD = 3, SMALL = 0.7, SAFE = 1.2;
+  var SHOP_EVERY = 1000, COIN_R = 7, SMALL = 0.7, SAFE = 1.2;
   var FLY = 300 / 0.034, FLY_Y = 78;        // 로켓: 300점만큼의 거리, 나는 높이
   // until: 다음 상점까지만 이어지는 것
   var ITEMS = [
-    { id: 'shield', name: '방어막 1회', icon: 'shield', price: 40, desc: '한 번 부딪혀도 괜찮아요 (최대 3개)' },
+    { id: 'shield', name: '방어막 1회', icon: 'shield', price: 40, desc: '한 번 부딪혀도 괜찮아요 (1개만)' },
     { id: 'rocket', name: '로켓 출발', icon: 'rocket', price: 60, desc: '300점을 장애물 위로 날아가요' },
     { id: 'small', name: '꼬마 변신', icon: 'shrink', price: 40, desc: '몸이 작아져서 피하기 쉬워요', until: true },
     { id: 'slow', name: '숨 고르기', icon: 'clock', price: 30, desc: '달리는 속도를 20% 늦춰요' },
@@ -100,7 +100,7 @@
       g.obs.forEach(function (o) {
         o.x -= (v + o.v) * dt;
         if (g.over || g.fly > 0 || g.safe > 0 || !hit(o)) return;
-        if (g.shield) { g.shield--; g.safe = SAFE; } else g.over = true;
+        if (g.shield) { g.shield = 0; g.safe = SAFE; } else g.over = true;
       });
       if (g.obs.length && g.obs[0].x + g.obs[0].w < -10) g.obs.shift();
       moveCoins(v, dt);
@@ -114,13 +114,13 @@
     // 살 수 없는 까닭. 살 수 있으면 ''
     g.why = function (id) {
       var i = ITEMS.filter(function (x) { return x.id === id; })[0];
-      return !g.open || !i ? '닫힘' : id === 'shield' && g.shield >= MAX_SHIELD ? '가득 참' : id !== 'shield' && g.bought[id] ? '샀어요' : g.money < i.price ? '동전 부족' : '';
+      return !g.open || !i ? '닫힘' : id === 'shield' && g.shield ? '있어요' : g.bought[id] ? '샀어요' : g.money < i.price ? '동전 부족' : '';
     };
     g.buy = function (id) {
       if (g.why(id)) return false;
       ITEMS.forEach(function (i) { if (i.id === id) { g.money -= i.price; if (i.until) g[id] = true; } });
       g.bought[id] = (g.bought[id] || 0) + 1;
-      if (id === 'shield') g.shield++;
+      if (id === 'shield') g.shield = 1;
       if (id === 'slow') g.speed = Math.max(START, g.speed * 0.8);
       if (id === 'hat') g.hat = 1 + (g.hat ? (g.hat + Math.floor(rand() * 2)) % 3 : Math.floor(rand() * 3)); // 늘 다른 모자로
       return true;
@@ -252,11 +252,11 @@
       face(c, skin, pose);
       if (g.hat) put_art('hat' + g.hat, skin ? 16 : 18, (skin ? Animals.get(skin).top * 2 : 0) - 38 - HATS[g.hat - 1].length * 2);
       c.restore(); c.globalAlpha = 1;
-      if (g.shield) { var z = g.small ? SMALL : 1; c.save(); c.strokeStyle = COLOR.S; c.lineWidth = 1.5; for (var i = 0; i < g.shield; i++) { c.globalAlpha = 0.9 - i * 0.25; c.beginPath(); c.arc(X + 20 * z, y - 20 * z, 27 * z + i * 3.5, 0, 7); c.stroke(); } c.restore(); }
+      if (g.shield) { var z = g.small ? SMALL : 1; c.save(); c.strokeStyle = COLOR.S; c.lineWidth = 1.5; c.globalAlpha = 0.9; c.beginPath(); c.arc(X + 20 * z, y - 20 * z, 27 * z, 0, 7); c.stroke(); c.restore(); }
     }
     // 지금 쓰고 있는 물건
     function drawBag() {
-      var list = [g.shield ? ['shield', '방어막 ' + g.shield] : 0].concat(ITEMS.map(function (i) { return i.until && g[i.id] ? [i.icon, i.name] : 0; })).filter(Boolean), key = list.join();
+      var list = [g.shield ? ['shield', '방어막'] : 0].concat(ITEMS.map(function (i) { return i.until && g[i.id] ? [i.icon, i.name] : 0; })).filter(Boolean), key = list.join();
       if (key === bagKey) return; bagKey = key; bag.hidden = !list.length;
       bag.innerHTML = list.map(function (x) { return '<span>' + icon(x[0]) + x[1] + '</span>'; }).join('');
     }
@@ -326,8 +326,8 @@
           function show() {
             root.querySelector('.shop-money').innerHTML = icon('coins') + '<b>' + g.money + '</b>';
             box.innerHTML = ITEMS.map(function (i) {
-              var why = g.why(i.id), n = i.until ? ' <em>다음 상점까지</em>' : i.id === 'shield' && g.shield ? ' <em class="have">' + g.shield + '개 있음</em>' : '';
-              return '<button type="button" class="shop-item' + (why === '샀어요' ? ' got' : '') + '" data-buy="' + i.id + '"' + (why ? ' disabled' : '') + '><span class="shop-i">' + icon(i.icon) + '</span><span class="shop-t"><b>' + i.name + n + '</b><small>' + i.desc + '</small></span><span class="shop-p">' + (why && why !== '동전 부족' ? why : icon('coins') + i.price) + '</span></button>';
+              var why = g.why(i.id), n = i.until ? ' <em>다음 상점까지</em>' : '';
+              return '<button type="button" class="shop-item' + (why === '샀어요' || why === '있어요' ? ' got' : '') + '" data-buy="' + i.id + '"' + (why ? ' disabled' : '') + '><span class="shop-i">' + icon(i.icon) + '</span><span class="shop-t"><b>' + i.name + n + '</b><small>' + i.desc + '</small></span><span class="shop-p">' + (why && why !== '동전 부족' ? why : icon('coins') + i.price) + '</span></button>';
             }).join('');
             U.$$('[data-buy]', box).forEach(function (b) { b.onclick = function () { if (g.buy(b.dataset.buy)) { show(); draw(); var f = box.querySelector('[data-buy="' + b.dataset.buy + '"]'); (f && !f.disabled ? f : root).focus({ preventScroll: true }); } }; });
           }
