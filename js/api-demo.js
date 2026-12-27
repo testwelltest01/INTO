@@ -268,13 +268,14 @@ window.createDemoApi = function (DEFAULTS) {
       ranks: async function () {
         var p = me(), d = load(), s = d.game_scores = d.game_scores || { 'u-2': 412, 'u-admin': 187 };
         if (!p || p.status !== 'active') return [];
-        var rows = Object.keys(s).map(function (id) { var x = find('profiles', id); return x && x.status === 'active' ? { name: x.name, best: s[id], mine: id === p.id, user_id: isAdmin() ? id : null } : null; }).filter(Boolean).sort(byDesc('best'));
+        var rows = Object.keys(s).map(function (id) { var x = find('profiles', id); return x && x.status === 'active' ? { name: x.name, best: s[id], skin: (d.game_score_skins = d.game_score_skins || { 'u-2': 'cat', 'u-admin': 'dino' })[id] || null, mine: id === p.id, user_id: isAdmin() ? id : null } : null; }).filter(Boolean).sort(byDesc('best'));
         rows.forEach(function (r, i) { r.rank = i && rows[i - 1].best === r.best ? rows[i - 1].rank : i + 1; });
         return delay(rows);
       },
-      finish: async function (run, score) {
+      finish: async function (run, score, skin) {
         var p = needMember(), d = load(), s = d.game_scores = d.game_scores || {}, w = wallet(p.id), gain = w.recent.indexOf(run) >= 0 ? 0 : Math.floor(score / 100);
-        s[p.id] = Math.max(s[p.id] || 0, score); if (w.recent.indexOf(run) < 0) { w.points += gain; w.recent.unshift(run); w.recent = w.recent.slice(0, 30); }
+        if (score > (s[p.id] || 0)) { (d.game_score_skins = d.game_score_skins || {})[p.id] = skin === 'dino' || w.skins.indexOf(skin) >= 0 ? skin : null; s[p.id] = score; }
+        if (w.recent.indexOf(run) < 0) { w.points += gain; w.recent.unshift(run); w.recent = w.recent.slice(0, 30); }
         persist(); return { best: s[p.id], gained: gain, points: w.points };
       },
       wallet: async function () { var w = wallet(needMember().id); return delay({ points: w.points, skins: w.skins.slice(), skin: w.skin }); },
