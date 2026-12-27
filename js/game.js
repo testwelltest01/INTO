@@ -21,7 +21,7 @@
   var KIND = { small: { w: 16, h: 30 }, big: { w: 22, h: 44 }, bird: { w: 36, h: 24 } };
 
   /* ---------- 상점 ---------- */
-  var SHOP_EVERY = 1000, COIN_R = 7, SMALL = 0.7, SAFE = 1.2;
+  var SHOP_EVERY = 1000, COIN_R = 7, COIN_GAP = 0.45, SMALL = 0.7, SAFE = 1.2;
   var FLY = 300 / 0.034, FLY_Y = 78;        // 로켓: 300점만큼의 거리, 나는 높이
   // until: 다음 상점까지만 이어지는 것
   var ITEMS = [
@@ -38,7 +38,7 @@
     rand = rand || Math.random;
     var g = { w: W, h: H, ground: GROUND, x: X, y: 0, vy: 0, time: 0, dist: 0, speed: START, score: 0, over: false, obs: [],
       coins: [], money: 0, shop: null, open: false, bought: {}, shield: 0, safe: 0, fly: 0, hat: 0, small: false, magnet: false, twice: false };
-    var next = 520, let_go = false, fast = false, want = 0, shopAt = SHOP_EVERY, coming = false;
+    var next = 520, coinIn = 200, let_go = false, fast = false, want = 0, shopAt = SHOP_EVERY, coming = false;
 
     function spawn() {
       var r = rand(), kind = g.score >= 250 && r < 0.25 ? 'bird' : r < 0.62 ? 'small' : 'big', k = KIND[kind], n = 1;
@@ -47,16 +47,15 @@
       var o = { kind: kind, n: n, x: W + 10, y: kind === 'bird' ? (rand() < 0.5 ? 8 : 58) : 0, w: k.w * n, h: k.h, v: kind === 'bird' ? 40 : 0 };
       g.obs.push(o);
       next = o.w + g.speed * (0.85 + rand() * 0.9); // 뛰고 내려온 뒤 다시 뛸 시간은 늘 남김
-      coinsFor(o);
+      g.coins = g.coins.filter(function (n) { return !buried(n, o); });
     }
-    // 동전: 뛰어넘는 길을 따라 둥글게, 또는 장애물 사이 땅에 한 줄로. 동전을 먹으려다 부딪히는 자리에는 두지 않음
-    function coinsFor(o) {
-      var r = rand(), i, mid = o.x + o.w / 2;
-      if (r < 0.36 && o.y < 40) for (i = -2; i <= 2; i++) { var t = i * 26 / g.speed; g.coins.push({ x: mid + i * 26, y: 106 - 1300 * t * t, v: o.v }); }
-      else if (r < 0.58) for (i = -1; i <= 1; i++) g.coins.push({ x: o.x + (o.w + next) / 2 + i * 24, y: 16, v: 0 });
-      // 높은 동전: 장애물 사이가 넉넉할 때만. 한 번 더 뛰거나 자석이 있어야 닿음
-      else if (next > o.w + g.speed * 1.3) for (i = -1; i <= 1; i++) g.coins.push({ x: o.x + (o.w + next) / 2 + i * 24, y: 112 - i * i * 4, v: 0 });
+    // 동전: 장애물과 상관없이 아무 높이, 아무 간격으로 나옴 (동전만 따라 뛰어서는 피해지지 않음)
+    function dropCoin() {
+      var n = { x: W + 10, y: 14 + rand() * 98, v: 0 };
+      coinIn = g.speed * (0.05 + rand() * COIN_GAP);
+      if (!g.obs.some(function (o) { return buried(n, o); })) g.coins.push(n);
     }
+    function buried(n, o) { return !o.v && n.x + 9 > o.x && n.x - 9 < o.x + o.w && n.y - 9 < o.h; } // 선인장 속에 파묻힌 동전은 먹을 수 없어 빼 둠
     function moveCoins(v, dt) {
       var cx = X + 20, cy = g.y + 20;
       g.coins.forEach(function (n) {
@@ -96,7 +95,7 @@
         if (g.y <= 0) { g.y = 0; g.vy = 0; fast = false; if (want > 0) g.jump(); } // 내려오기 직전에 누른 것도 받아 줌
       }
       if (!coming && g.score >= shopAt) coming = true;
-      if (!coming) { next -= v * dt; if (next <= 0) spawn(); }
+      if (!coming) { next -= v * dt; if (next <= 0) spawn(); coinIn -= v * dt; if (coinIn <= 0) dropCoin(); }
       g.obs.forEach(function (o) {
         o.x -= (v + o.v) * dt;
         if (g.over || g.fly > 0 || g.safe > 0 || !hit(o)) return;
