@@ -18,7 +18,7 @@
   var MAX_SCORE = 99999;
   // 부딪히는 부분 [왼쪽, 아래, 오른쪽, 위] — 그림보다 조금 작게 해서 억울하지 않게
   var DINO_BOX = [[10, 0, 24, 8], [6, 6, 28, 28], [20, 24, 37, 41]];
-  var KIND = { small: { w: 16, h: 30 }, big: { w: 22, h: 44 }, bird: { w: 36, h: 24 } };
+  var KIND = { small: { w: 16, h: 30 }, big: { w: 22, h: 44 }, bird: { w: 36, h: 24 } }, BIRD_Y = [8, 8, 58, 88, 88];
 
   /* ---------- 상점 ---------- */
   var SHOP_EVERY = 1000, COIN_R = 7, COIN_GAP = 0.45, SMALL = 0.7, SAFE = 1.2;
@@ -43,8 +43,8 @@
     function spawn() {
       var r = rand(), kind = g.score >= 250 && r < 0.25 ? 'bird' : r < 0.62 ? 'small' : 'big', k = KIND[kind], n = 1;
       if (kind !== 'bird') n = 1 + Math.floor(rand() * (g.speed < 330 ? 1.35 : g.speed > (kind === 'small' ? 400 : 480) ? 3 : 2));
-      // 새: 낮게 날면 뛰어넘고, 높게 날면 그대로 지나감
-      var o = { kind: kind, n: n, x: W + 10, y: kind === 'bird' ? (rand() < 0.5 ? 8 : 58) : 0, w: k.w * n, h: k.h, v: kind === 'bird' ? 40 : 0 };
+      // 새: 낮으면 뛰어넘고, 가운데는 뛰어도 그냥 달려도 되고, 높으면 뛰어넘을 수 없어 그대로 달려야 함
+      var o = { kind: kind, n: n, x: W + 10, y: kind === 'bird' ? BIRD_Y[Math.floor(rand() * BIRD_Y.length)] : 0, w: k.w * n, h: k.h, v: kind === 'bird' ? 40 : 0 };
       g.obs.push(o);
       next = o.w + g.speed * (0.85 + rand() * 0.9); // 뛰고 내려온 뒤 다시 뛸 시간은 늘 남김
       g.coins = g.coins.filter(function (n) { return !buried(n, o); });
@@ -85,6 +85,7 @@
       g.time += dt; want -= dt; g.safe = Math.max(0, g.safe - dt);
       g.speed += ACCEL * dt;
       var v = g.speed * (g.fly > 0 ? 2 : 1);
+      if (coming && g.shop && g.shop.x <= X + 50) { v = 0; fast = true; want = 0; } // 가게 앞에서 떠 있으면 멈춰서 내려섬 (뛰어넘을 수 없음)
       g.dist += v * dt; g.score = Math.min(MAX_SCORE, Math.floor(g.dist * 0.034));
       if (g.fly > 0) {
         g.fly -= v * dt; g.y += (FLY_Y - g.y) * 6 * dt; g.vy = 0;
