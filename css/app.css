@@ -1074,7 +1074,6 @@ html.standalone input, html.standalone textarea, html.standalone .article-body, 
 .sheet-file > .ic { width: 26px; height: 26px; }
 .sheet-file span { display: flex; flex-direction: column; }
 .sheet-file small { color: var(--muted); font-size: .8rem; word-break: break-all; }
-.sheet-file.small { padding: 8px 12px; box-shadow: none; border: 1px solid var(--line); margin-bottom: 6px; }
 .sheet-tools { display: flex; gap: 8px; justify-content: flex-end; }
 .wq-first { margin-top: 8px; font-size: .88rem; opacity: .85; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .af-select { margin-bottom: 8px; min-height: 40px; font-size: .9rem; }
@@ -1092,7 +1091,6 @@ html.standalone input, html.standalone textarea, html.standalone .article-body, 
 .release small { color: var(--muted); }
 .qrow { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: start; margin-bottom: 8px; }
 .qrow .li-tools { flex-direction: column; }
-.file-field { display: grid; gap: 6px; }
 /* 인쇄: 나눔지만 */
 @media print {
   body { background: #fff !important; padding: 0 !important; }

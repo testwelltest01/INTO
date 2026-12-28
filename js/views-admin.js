@@ -87,7 +87,7 @@
       '<a class="btn btn-ghost" href="#/admin/sheet-template">' + icon('settings') + '기본 서식</a><a class="btn btn-primary" href="#/admin/questions/new">' + icon('plus') + '새 나눔지</a>') +
       panel('나눔지 목록', table(['주일', '나눔지', '공개', '나눔', ''], list.map(function (q) {
         var st = releaseLabel(q) + (q.closed ? ' <span class="chip">마감</span>' : '');
-        return { attrs: 'class="click" data-go="/admin/questions/' + q.id + '"', cells: ['<span class="nw">' + U.fmtDate(q.week_of) + '</span>', '<b>' + esc(q.title) + '</b>' + '<div class="muted small">' + [q.scripture, (q.questions || []).length ? '질문 ' + q.questions.length + '개' : '', q.attachment_url ? '원본 첨부' : ''].filter(Boolean).map(esc).join(' · ') + '</div>', st, (counts[q.id] || 0) + '개', '<a class="btn btn-sm btn-ghost" href="#/admin/questions/' + q.id + '">열기</a>'] };
+        return { attrs: 'class="click" data-go="/admin/questions/' + q.id + '"', cells: ['<span class="nw">' + U.fmtDate(q.week_of) + '</span>', '<b>' + esc(q.title) + '</b>' + '<div class="muted small">' + [q.scripture, (q.questions || []).length ? '질문 ' + q.questions.length + '개' : '', q.attachment_url ? '노션 링크' : ''].filter(Boolean).map(esc).join(' · ') + '</div>', st, (counts[q.id] || 0) + '개', '<a class="btn btn-sm btn-ghost" href="#/admin/questions/' + q.id + '">열기</a>'] };
       }), { empty: '아직 나눔지가 없어요. [새 나눔지]를 누르면 기본 서식이 채워진 채로 시작해요.' }));
     bindRowLinks(ctx.el);
   }, Object.assign({ title: '나눔지' }, A));
@@ -157,7 +157,8 @@
           '<label class="field"><span>함께 기도</span><textarea rows="2" data-f="prayer">' + esc(d.prayer || '') + '</textarea></label>' +
           (isTpl ? '' :
             '<div class="grid2"><div class="field"><span>대표 이미지</span><div class="img-field" id="qe-img"></div></div>' +
-            '<div class="field"><span>나눔지 원본 파일 <small class="muted">(PDF·이미지)</small></span><div class="file-field" id="qe-file"></div></div></div>') +
+            '<div class="field"><span>나눔지 원본 <small class="muted">(노션 링크)</small></span><input data-f="attachment_url" value="' + esc(d.attachment_url || '') + '" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="나눔지 노션 링크" placeholder="노션 링크를 붙여 넣으세요">' +
+              '<small class="muted">노션에서 [공유 → 게시]한 링크여야 성도가 로그인 없이 볼 수 있어요.</small><div class="img-btns"><a class="btn btn-sm btn-ghost" id="qe-link" target="_blank" rel="noopener">' + icon('external') + '열어 보기</a></div></div></div>') +
           '<div class="toggles">' +
             (isTpl ? '' : '<label class="switch"><input type="checkbox" data-f="published"' + (d.published ? ' checked' : '') + '><i></i><span>공개</span></label>') +
             '<label class="switch"><input type="checkbox" data-f="allow_anonymous"' + (d.allow_anonymous ? ' checked' : '') + '><i></i><span>익명 나눔 허용</span></label>' +
@@ -170,7 +171,7 @@
           '</div>' +
         '</form>';
       var side = isTpl ? panel('기본 서식이란?', '<ul class="tips"><li>새 나눔지를 만들 때 질문·적용·기도 문구가 자동으로 채워져요.</li><li>나눔지 편집 화면의 <b>"이 내용을 기본 서식으로"</b>로도 저장할 수 있어요.</li><li>공개 시점 기본값도 여기서 정해요. (예: 주일 오후 2시 예배 시간)</li></ul>')
-        : mode === 'new' ? panel('미리 올리기 안내', '<ul class="tips"><li>다음 주, 다다음 주 나눔지도 미리 등록해 두면 <b>정한 시간에 자동 공개</b>돼요.</li><li>공개 전에는 성도에게 보이지 않고, 관리자 목록에 "예약"으로 표시돼요.</li><li>주보용 나눔지 PDF가 있으면 <b>원본 파일</b>로 첨부해 두세요. 성도가 받아 볼 수 있어요.</li></ul>')
+        : mode === 'new' ? panel('미리 올리기 안내', '<ul class="tips"><li>다음 주, 다다음 주 나눔지도 미리 등록해 두면 <b>정한 시간에 자동 공개</b>돼요.</li><li>공개 전에는 성도에게 보이지 않고, 관리자 목록에 "예약"으로 표시돼요.</li><li>노션에 만든 나눔지가 있으면 <b>노션 링크</b>를 붙여 두세요. 성도가 눌러서 볼 수 있어요.</li></ul>')
         : panel('나눔 ' + answers.length + '개', answers.length ? '<div class="answers admin-answers">' + answers.map(function (a) {
             return '<div class="answer"><div class="a-head"><span class="a-who">' + esc(a.is_anonymous ? '익명' : a.author_name) + (a.is_anonymous ? ' <small class="muted">(' + esc(a.real_name || '') + ')</small>' : '') + '</span><span class="a-time">' + U.fmtDate(a.created_at, true) + ' · ♥ ' + (a.like_count || 0) + '</span></div>' + (a.question_no ? '<div class="a-q">Q' + a.question_no + '</div>' : '') + '<div class="a-body">' + text(a.body) + '</div>' + (a.image_url ? '<img class="a-img" src="' + U.attr(a.image_url) + '" alt="">' : '') + '<div class="a-foot"><span class="a-tools"><button data-adel="' + a.id + '">삭제</button></span></div></div>';
           }).join('') + '</div>' : '<div class="empty sm">아직 나눔이 없어요.</div>', answers.length ? '<button class="btn btn-sm btn-ghost" data-csv>' + icon('download') + 'CSV</button>' : '');
@@ -178,19 +179,22 @@
         '<div class="two-col">' + panel(isTpl ? '나눔지 기본 서식' : mode === 'new' ? '새 나눔지' : '나눔지 수정', main) + side + '</div>';
       bind();
     }
-    function fileField() {
-      var el = ctx.el.querySelector('#qe-file'); if (!el) return;
-      el.innerHTML = d.attachment_url
-        ? '<a class="sheet-file small" href="' + esc(d.attachment_url) + '" target="_blank" rel="noopener">' + icon('download') + '<span><b>' + esc(d.attachment_name || '첨부 파일') + '</b><small>열어 보기</small></span></a><div class="img-btns"><button type="button" class="btn btn-sm btn-ghost" data-file-up>변경</button><button type="button" class="btn btn-sm btn-ghost danger-text" data-file-rm>빼기</button></div>'
-        : '<div class="img-btns"><button type="button" class="btn btn-sm btn-ghost" data-file-up>' + icon('plus') + '파일 첨부</button></div>';
-      el.querySelector('[data-file-up]').onclick = async function () { var r = await App.pickFile({ folder: 'sheets', btn: this }); if (r) { d.attachment_url = r.url; d.attachment_name = r.name; fileField(); } };
-      var rm = el.querySelector('[data-file-rm]'); if (rm) rm.onclick = function () { d.attachment_url = ''; d.attachment_name = ''; fileField(); };
+    // 노션 링크: 붙여 넣은 글에서 주소만 골라냄 (제목까지 함께 복사될 때가 있음). 주소가 아니면 null
+    function sheetLink(v) {
+      v = (v || '').trim(); if (!v) return '';
+      var m = /https?:\/\/[^\s<>"']+/i.exec(v) || (/^[\w-]+(\.[\w-]+)+\/\S+$/.test(v) ? ['https://' + v] : null);
+      return m && m[0];
+    }
+    function linkField() {
+      var inp = ctx.el.querySelector('[data-f=attachment_url]'), a = ctx.el.querySelector('#qe-link'); if (!inp) return;
+      (inp.oninput = function () { var u = sheetLink(inp.value); a.style.display = u ? '' : 'none'; if (u) a.href = u; })();
+      inp.onchange = function () { var u = sheetLink(inp.value); if (u) inp.value = u; };
     }
     function bind() {
       var f = ctx.el.querySelector('#qe');
       var imgEl = ctx.el.querySelector('#qe-img');
       if (imgEl) (function drawImg() { imageField(imgEl, d.image_url || '', function (v) { d.image_url = v; drawImg(); }, 'questions'); })();
-      fileField();
+      linkField();
       f.querySelector('[data-qadd]').onclick = function () { collect(); d.questions.push(''); draw(); var t = U.$$('[data-qi]', ctx.el).pop(); if (t) t.focus(); };
       U.$$('[data-qrm]', f).forEach(function (b) { b.onclick = function () { collect(); d.questions.splice(+b.dataset.qrm, 1); draw(); }; });
       U.$$('[data-qmv]', f).forEach(function (b) { b.onclick = function () { collect(); var p = b.dataset.qmv.split('|'), i = +p[0], j = i + (+p[1]); var t = d.questions[i]; d.questions[i] = d.questions[j]; d.questions[j] = t; draw(); }; });
@@ -231,11 +235,13 @@
         }
         if (!(d.title || '').trim()) return U.toast('제목(설교 제목)을 입력해 주세요.', 'error');
         if (!d.week_of) return U.toast('주일 날짜를 입력해 주세요.', 'error');
+        var link = sheetLink(d.attachment_url);
+        if (link === null) { ctx.el.querySelector('[data-f=attachment_url]').focus(); return U.toast('나눔지 노션 링크를 확인해 주세요. https:// 로 시작하는 주소여야 해요.', 'error'); }
         var publish_at = rel.mode === 'week' ? null : rel.mode === 'sunday' ? sundayAt(d.week_of, rel.time) : U.fromLocalInput(rel.custom);
         if (rel.mode === 'custom' && !publish_at) return U.toast('공개 시각을 입력해 주세요.', 'error');
         var saved = await App.api.questions.save({
           id: d.id, week_of: d.week_of, title: d.title.trim(), sermon_title: d.title.trim(), preacher: d.preacher, scripture: d.scripture, scripture_text: d.scripture_text,
-          body: d.body, questions: qsClean, application: d.application, prayer: d.prayer, image_url: d.image_url || '', attachment_url: d.attachment_url || '', attachment_name: d.attachment_name || '',
+          body: d.body, questions: qsClean, application: d.application, prayer: d.prayer, image_url: d.image_url || '', attachment_url: link, attachment_name: link && link === q.attachment_url ? q.attachment_name || '' : '', // 링크를 바꾸면 예전 이름은 지움
           publish_at: publish_at, published: !!d.published, allow_anonymous: !!d.allow_anonymous, closed: !!d.closed
         });
         var at = U.releaseAt(saved);

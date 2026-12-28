@@ -354,24 +354,6 @@
     document.body.appendChild(inp); inp.click();
   }
 
-  // 나눔지 원본 파일(PDF·이미지) 첨부 → { url, name }
-  App.pickFile = function (opts) {
-    opts = opts || {};
-    return new Promise(function (resolve) {
-      picker(opts.accept || '.pdf,application/pdf,image/*', false, async function (files) {
-        var f = files[0]; if (!f) return resolve(null);
-        U.busy(opts.btn, true);
-        try {
-          var url;
-          if (/^image\//.test(f.type)) url = await App.api.storage.upload(await U.resizeImage(f, 2000, 0.85), opts.folder);
-          else url = await App.api.storage.uploadFile(f, opts.folder);
-          resolve({ url: url, name: f.name });
-        } catch (e) { U.toast(U.errMsg(e), 'error'); resolve(null); }
-        U.busy(opts.btn, false);
-      });
-    });
-  };
-
   // 이미지 선택 → 리사이즈 → 업로드 → URL. opts.onPick(파일들): 사진을 고른 순간 (아직 올라가기 전)
   App.pickAndUpload = function (opts) {
     opts = opts || {};
