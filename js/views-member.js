@@ -295,7 +295,7 @@
           (q.application ? sec('적용 · 결단', '<p>' + text(q.application) + '</p>', 'sheet-apply') : '') +
           (q.prayer ? sec('함께 기도', '<p>' + text(q.prayer) + '</p>') : '') +
           (q.image_url ? '<img class="wq-img" src="' + esc(q.image_url) + '" alt="" loading="lazy">' : '') +
-          (q.attachment_url ? '<a class="sheet-file" href="' + esc(q.attachment_url) + '" target="_blank" rel="noopener"' + (/^data:/.test(q.attachment_url) ? ' download="' + esc(q.attachment_name || '나눔지') + '"' : '') + '>' + icon('download') + '<span><b>나눔지 원본</b><small>' + esc(q.attachment_name || '파일 열기') + '</small></span></a>' : '') +
+          (/^https?:/i.test(q.attachment_url || '') ? '<a class="sheet-file" href="' + esc(q.attachment_url) + '" target="_blank" rel="noopener">' + icon('external') + '<span><b>나눔지 원본</b><small>' + esc(q.attachment_name || (/^https?:\/\/([^/]+\.)?notion\.(site|so|com)\//i.test(q.attachment_url) ? '노션에서 보기' : '링크 열기')) + '</small></span></a>' : '') +
           '<div class="sheet-tools"><button class="btn btn-sm btn-ghost" data-print>' + icon('download') + '인쇄 · PDF 저장</button><button class="btn btn-sm btn-ghost" data-share-sheet>' + icon('send') + '공유</button></div>' +
         '</article>' +
         answerArea +

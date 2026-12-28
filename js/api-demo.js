@@ -531,11 +531,6 @@ window.createDemoApi = function (DEFAULTS) {
     },
 
     storage: {
-      uploadFile: async function (file) {
-        needAdmin();
-        if (file.size > 2.5 * 1024 * 1024) throw new Error('데모 모드에서는 2.5MB 이하 파일만 올릴 수 있어요. (실제 운영에서는 10MB까지)');
-        return U.blobToDataURL(file);
-      },
       // 데모: 이미지를 작게 줄여 dataURL 로 저장
       upload: async function (blob) {
         needAdmin();

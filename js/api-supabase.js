@@ -390,16 +390,6 @@ window.createSupabaseApi = function (DEFAULTS, cfg) {
     },
 
     storage: {
-      // PDF 등 일반 파일 (최대 10MB)
-      uploadFile: async function (file, folder) {
-        if (!isAdmin()) throw new Error('파일은 관리자만 올릴 수 있어요.');
-        if (file.size > 10 * 1024 * 1024) throw new Error('10MB 이하 파일만 올릴 수 있어요.');
-        var ext = ((file.name || '').split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 6) || 'bin';
-        var name = Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.' + ext;
-        var path = isAdmin() ? 'admin/' + (folder || 'files') + '/' + name : 'members/' + state.user.id + '/' + name;
-        ok(await sb.storage.from(BUCKET).upload(path, file, { contentType: file.type || 'application/octet-stream', cacheControl: '31536000', upsert: false }));
-        return sb.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
-      },
       upload: async function (blob, folder) {
         if (!isAdmin()) throw new Error('사진은 관리자만 올릴 수 있어요.');
         var name = Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.jpg';
