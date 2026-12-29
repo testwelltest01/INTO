@@ -61,6 +61,11 @@
     x.setDate(x.getDate() + add);
     return U.ymd(x);
   };
+  // 가장 최근 주일 — 일요일이면 그날, 월~토요일이면 지난 일요일
+  U.lastSunday = function (d) {
+    d = U.toDate(d) || new Date();
+    return U.ymd(new Date(d.getFullYear(), d.getMonth(), d.getDate() - d.getDay()));
+  };
   U.weekLabel = function (weekOf) {
     var d = U.toDate(weekOf); if (!d) return '';
     return (d.getMonth() + 1) + '월 ' + d.getDate() + '일 주일';

@@ -100,7 +100,7 @@
     });
   }
 
-  // opt: { week: 주일 날짜, prev: 지난주 것도 아래에 보여 줄지, onCount(n) }
+  // opt: { week: 주일 날짜, prev: 그 전 주일 것도 아래에 보여 줄지, onCount(n) }
   Prayer.mount = async function (el, opt) {
     el.innerHTML = '<div data-remind></div>' +
       '<form class="card answer-form pray-form"><div class="chips"><button type="button" class="chip-btn on" data-who="me">내 기도제목</button><button type="button" class="chip-btn" data-who="other">다른 분</button></div>' +
@@ -147,7 +147,7 @@
       if (opt.onCount) opt.onCount(now.length);
       box.innerHTML = '<div class="answers-head"><h3>' + esc(U.weekLabel(opt.week)) + ' 기도제목 <span class="muted">' + now.length + '</span></h3></div>' +
         (now.length ? '<div class="answers">' + listHTML(now) + '</div>' : '<div class="empty sm">아직 기도제목이 없어요. 첫 기도제목을 나눠 주세요.</div>') +
-        (old.length ? '<div class="answers-head"><h3>지난주 기도제목 <span class="muted">' + old.length + '</span></h3></div><div class="answers">' + listHTML(old) + '</div>' : '');
+        (old.length ? '<div class="answers-head"><h3>' + esc(U.weekLabel(shift(opt.week, -7))) + ' 기도제목 <span class="muted">' + old.length + '</span></h3></div><div class="answers">' + listHTML(old) + '</div>' : '');
       var all = now.concat(old), names = {};
       all.forEach(function (p) { if (!p.mine) names[p.person_name] = 1; });
       f.querySelector('datalist').innerHTML = Object.keys(names).map(function (n) { return '<option value="' + esc(n) + '">'; }).join('');
