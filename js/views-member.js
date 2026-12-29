@@ -221,17 +221,18 @@
     if (!list.length) {
       ctx.el.innerHTML = App.pageHead('나눔', '') + qTabs('week') + '<section class="container narrow"><div class="empty">아직 공개된 나눔지가 없어요.<br><span class="muted small">매주 목사님이 나눔지를 올려 주실 거예요.</span></div>' +
         (App.isMember() ? '<div data-prayer></div>' : App.isLoggedIn() ? App.pendingNotice() : App.needLogin('기도제목은 로그인한 성도만 보고 남길 수 있어요.')) + '</section>';
-      var pb = ctx.el.querySelector('[data-prayer]'); if (pb) await Prayer.mount(pb, { week: U.sundayOf(new Date()), prev: true });
+      var pb = ctx.el.querySelector('[data-prayer]'); if (pb) await Prayer.mount(pb, { week: U.lastSunday(), prev: true });
       return;
     }
-    var sun = U.sundayOf(new Date());
-    await renderWeek(ctx, list[0], list, { week: list[0].week_of > sun ? list[0].week_of : sun, prev: true });
+    // 기도제목은 늦게 올리는 분들을 위해 토요일까지 지난 주일 것으로 모음 (다음 주일 나눔지가 먼저 공개돼도)
+    await renderWeek(ctx, list[0], list, { week: U.lastSunday(), prev: true });
   }, { title: '이번 주 나눔' });
 
   App.route('/q/week/:id', async function (ctx) {
     var r = await Promise.all([App.api.questions.get(ctx.params.id), App.api.questions.list()]);
     if (!ctx.alive()) return;
-    await renderWeek(ctx, r[0], r[1], { week: r[0].week_of });
+    var sun = U.lastSunday();
+    await renderWeek(ctx, r[0], r[1], { week: r[0].week_of > sun ? sun : r[0].week_of });
   }, { title: '이번 주 나눔' });
 
   function sec(title, html, cls) { return '<section class="sheet-sec' + (cls ? ' ' + cls : '') + '"><h3>' + title + '</h3>' + html + '</section>'; }
