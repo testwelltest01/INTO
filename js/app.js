@@ -288,13 +288,32 @@
       '</div>';
     f.querySelector('.footer-logo').onpointerup = secretTap;
   };
-  // 숨은 게임: 맨 아래 INTO CHURCH 그림을 연속으로(1초 안에 다음 것) 6번 누르면 열림
+  // 숨은 게임: 맨 아래 INTO CHURCH 그림을 연속으로(1초 안에 다음 것) 6번 누르면 게임 고르는 창이 열림
   //  - 휴대폰은 빠르게 두드리면 click 을 하나로 합쳐 버리므로, 손가락을 뗀 횟수(pointerup)를 셈
   var taps = 0, tapAt = 0;
   function secretTap(e) {
     if (e.button) return;
     taps = Date.now() - tapAt < 1000 ? taps + 1 : 1; tapAt = Date.now();
-    if (taps >= 6) { taps = 0; setTimeout(function () { App.go('/game'); }, 80); } // 마지막 누름이 새 화면의 버튼에 닿지 않게 잠깐 뒤에
+    if (taps >= 6) { taps = 0; setTimeout(pickGame, 80); } // 마지막 누름이 새 화면의 버튼에 닿지 않게 잠깐 뒤에
+  }
+  // 게임을 더 넣을 때는 여기에 한 줄 추가 (url 이 http 로 시작하면 새 창으로 열림)
+  var GAMES = [
+    { url: '#/game', icon: 'play', name: '공룡 점프', desc: '선인장과 새를 피해 달리며 동전을 모아요' },
+    { url: 'https://testwelltest01.github.io/simya-post-office/', icon: 'mail', name: '심야 우체국', desc: '봉투를 뜯어 고양이 우표 엽서를 모아요' }
+  ];
+  function pickGame() {
+    U.modal({
+      title: '게임 고르기', leave: true,
+      html: '<div class="game-pick">' + GAMES.map(function (g) {
+        var out = /^http/.test(g.url);
+        return '<a href="' + esc(g.url) + '"' + (out ? ' target="_blank" rel="noopener"' : '') + ' data-close>' + icon(g.icon) +
+          '<span><strong>' + esc(g.name) + '</strong><small>' + esc(g.desc) + '</small></span>' + icon(out ? 'external' : 'chevron-right') + '</a>';
+      }).join('') + '</div>',
+      onMount: function (root) { // 6번보다 더 두드려도 게임이 눌리거나 창이 닫히지 않게 잠깐 막음
+        var wrap = root.parentNode; wrap.style.pointerEvents = 'none';
+        setTimeout(function () { wrap.style.pointerEvents = ''; }, 500);
+      }
+    });
   }
 
   App.bindLogout = function (root) {

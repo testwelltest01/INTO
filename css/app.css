@@ -431,6 +431,10 @@ select { appearance: none; -webkit-appearance: none; padding-right: 30px; backgr
 .modal-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 10px 4px 20px; }
 .modal-head h3 { font-size: 1.1rem; }
 .modal-body { padding: 8px 20px 20px; }
+.game-pick { display: grid; gap: 10px; }
+.game-pick a { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius); text-decoration: none; }
+.game-pick span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.game-pick small { color: var(--muted); font-size: .82rem; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
 .confirm-msg { font-size: 1rem; }
 .modal-lightbox { background: transparent; max-width: 100%; max-height: 100vh; border-radius: 0; box-shadow: none; }
