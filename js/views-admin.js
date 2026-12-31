@@ -616,7 +616,7 @@
       U.$$('[data-mlog]', ctx.el).forEach(function (b) { b.onclick = guard(async function () { await record(find(b.dataset.mlog)); }); });
       U.$$('[data-mdel]', ctx.el).forEach(function (b) {
         b.onclick = guard(async function () {
-          if (!(await U.confirm((find(b.dataset.mdel).status === 'blocked' ? '이 회원과 숨겨진 글(나눔·질문·일정, 대신 적은 것까지 모든 기도제목), 내보낸 기록을 모두 삭제할까요? 되돌릴 수 없어요.' : '이 회원과 작성한 나눔·질문·기도제목을 모두 삭제할까요?') + '\n(Supabase 로그인 계정 자체는 대시보드 Authentication 메뉴에서 삭제하세요)', '삭제', true))) return;
+          if (!(await U.confirm((find(b.dataset.mdel).status === 'blocked' ? '이 회원과 숨겨진 글(나눔·질문·큐티·일정, 대신 적은 것까지 모든 기도제목), 내보낸 기록을 모두 삭제할까요? 되돌릴 수 없어요.' : '이 회원과 작성한 나눔·질문·기도제목을 모두 삭제할까요?') + '\n(Supabase 로그인 계정 자체는 대시보드 Authentication 메뉴에서 삭제하세요)', '삭제', true))) return;
           await App.api.profiles.remove(b.dataset.mdel); list = list.filter(function (m) { return m.id !== b.dataset.mdel; }); draw(); U.toast('삭제했어요.');
         });
       });
@@ -627,7 +627,7 @@
       if (m.role === 'admin') return U.toast('관리자 권한을 먼저 "성도"로 바꾼 뒤 내보낼 수 있어요.', 'error');
       var done = await U.modal({
         title: m.name + ' 님 내보내기',
-        html: '<form class="form"><p class="confirm-msg">바로 이용이 막히고, 남긴 나눔·질문·기도제목·일정은 성도들에게 보이지 않게 돼요. 나중에 다시 받을 수 있어요.</p>' +
+        html: '<form class="form"><p class="confirm-msg">바로 이용이 막히고, 남긴 나눔·질문·기도제목·큐티·일정은 성도들에게 보이지 않게 돼요. 나중에 다시 받을 수 있어요.</p>' +
           '<label class="field"><span>사유 (관리자만 볼 수 있어요)</span><textarea name="reason" rows="3" maxlength="500"></textarea></label>' +
           '<div class="modal-actions"><button type="button" class="btn btn-ghost" data-close>취소</button><button class="btn btn-danger" type="submit">내보내기</button></div></form>',
         onMount: function (root, close) {

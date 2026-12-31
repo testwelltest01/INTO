@@ -131,6 +131,9 @@ window.createSupabaseApi = function (DEFAULTS, cfg) {
         ok(await sb.from('game_wallets').delete().eq('user_id', state.user.id));
         ok(await sb.from('prayer_checks').delete().eq('user_id', state.user.id));
         ok(await sb.from('bible_reads').delete().eq('user_id', state.user.id));
+        ok(await sb.from('qt_amens').delete().eq('user_id', state.user.id));
+        ok(await sb.from('qt_notes').delete().eq('user_id', state.user.id));
+        ok(await sb.from('routine_checks').delete().eq('user_id', state.user.id));
         ok(await sb.from('profiles').update({ status: 'withdrawn', name: '탈퇴한 회원', phone: null, birthday: null }).eq('id', state.user.id));
         await api.auth.signOut();
       },
@@ -197,6 +200,19 @@ window.createSupabaseApi = function (DEFAULTS, cfg) {
     bible: {
       shelf: async function () { needMember(); return ok(await sb.rpc('bible_shelf')); },
       mark: async function (book, add, remove) { needMember(); return ok(await sb.rpc('bible_mark', { p_book: book, p_add: add, p_remove: remove })); }
+    },
+
+    // 매일 루틴과 큐티: 자기 글만 직접 읽고 지움. 적는 것과 함께 나눈 글은 DB 함수로 (migrations/018)
+    routine: {
+      home: async function (day) { needMember(); return ok(await sb.rpc('routine_home', { p_day: day })); },
+      check: async function (day, kind, on) { needMember(); return ok(await sb.rpc('routine_check', { p_day: day, p_kind: kind, p_on: on })); },
+      note: async function (day) { needMember(); return ok(await sb.from('qt_notes').select('id,day,passage,body,shared_at').eq('user_id', state.user.id).eq('day', day).maybeSingle()); },
+      notes: async function () { needMember(); return ok(await sb.from('qt_notes').select('id,day,passage,body,shared_at').eq('user_id', state.user.id).order('day', { ascending: false })); },
+      save: async function (o) { needMember(); return ok(await sb.rpc('qt_save', { p_day: o.day, p_passage: o.passage, p_body: o.body, p_shared: o.shared })); },
+      removeNote: async function (id) { needMember(); ok(await sb.from('qt_notes').delete().eq('id', id).eq('user_id', state.user.id)); },
+      feed: async function (before) { needMember(); return ok(await sb.rpc('qt_feed', { p_before: before || null })); },
+      amen: async function (id, on) { needMember(); ok(await sb.rpc('qt_amen', { p_id: id, p_on: on })); },
+      unshare: async function (id) { ok(await sb.rpc('qt_unshare', { p_id: id })); }
     },
 
     // 공룡 점프 순위: 점수는 DB 함수로만 올라가고, 개인 최고점보다 낮으면 무시됨

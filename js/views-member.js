@@ -201,7 +201,7 @@
       });
     };
     ctx.el.querySelector('[data-withdraw]').onclick = async function () {
-      if (!(await U.confirm('정말 탈퇴할까요?\n작성한 나눔·질문은 "탈퇴한 회원"으로 남거나 관리자가 정리하고, 내 기도제목은 지워집니다.', '탈퇴하기', true))) return;
+      if (!(await U.confirm('정말 탈퇴할까요?\n작성한 나눔·질문은 "탈퇴한 회원"으로 남거나 관리자가 정리하고, 내 기도제목과 큐티, 루틴 기록은 지워집니다.', '탈퇴하기', true))) return;
       try { await App.api.profiles.withdraw(); if (window.Scores) Scores.clearCache(); App.session = null; U.toast('탈퇴 처리됐어요. 함께해 주셔서 감사했어요.'); App.go('/'); }
       catch (err) { U.toast(U.errMsg(err), 'error'); }
     };

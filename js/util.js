@@ -367,6 +367,7 @@
       'Email not confirmed': '이메일 인증이 아직 완료되지 않았어요. 메일함을 확인해 주세요.',
       'User already registered': '이미 가입된 이메일이에요.',
       'Password should be at least 6 characters': '비밀번호는 6자 이상이어야 해요.',
+      'Failed to fetch': '인터넷 연결을 확인해 주세요.', 'Load failed': '인터넷 연결을 확인해 주세요.', // 크롬, 사파리
       'new row violates row-level security policy': '권한이 없어요. (로그인/승인 상태를 확인해 주세요)'
     };
     for (var k in map) if (m.indexOf(k) >= 0) return map[k];
