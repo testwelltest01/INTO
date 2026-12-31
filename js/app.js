@@ -466,8 +466,13 @@
     if (was.status === now.status && was.role === now.role) return;
     App.refreshChrome();
     if (was.status === 'pending' && now.status === 'active') U.toast('가입이 승인됐어요. 환영합니다!');
-    if (App.currentPath() === '/') App.render();   // 홈은 성도용과 방문자용이 다름
+    if (!writing()) App.render();   // 보고 있던 화면도 성도용과 방문자용이 다름 (홈·나무·달력·나눔 등)
   };
+  // 새로 그리면 지워질 것이 있는지: 쓰던 글, 하고 있는 게임
+  function writing() {
+    var path = App.currentPath();
+    return path === '/game' || !/^\/(login|signup)$/.test(path) && U.$$('.view input, .view textarea').some(function (x) { return /^(checkbox|radio)$/.test(x.type) ? x.checked !== x.defaultChecked : x.type !== 'hidden' && x.value !== x.defaultValue; });
+  }
 
   App.start = async function () {
     var cfg = window.INTO_CONFIG || {};
