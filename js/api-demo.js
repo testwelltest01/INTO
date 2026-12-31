@@ -79,7 +79,7 @@ window.createDemoApi = function (DEFAULTS) {
   function me() {
     var id = sessionId(); if (!id) return null;
     var p = find('profiles', id);
-    if (!p || p.status === 'withdrawn') return null;
+    if (!p || p.status === 'withdrawn' || p.status === 'blocked') return null;
     return p;
   }
   function isAdmin() { var p = me(); return !!(p && p.role === 'admin' && p.status === 'active'); }
@@ -94,6 +94,7 @@ window.createDemoApi = function (DEFAULTS) {
     if (p.status !== 'active') throw new Error('이용이 제한된 계정이에요.');
     return p;
   }
+  function gone(id) { var p = id && find('profiles', id); return !!p && p.status === 'blocked'; }   // 내보낸 사람: 남긴 글을 모두에게 숨김
   function publicProfile(p) { if (!p) return null; var o = clone(p); delete o.pw; return o; }
   function emit() { var s = sessionSnapshot(); listeners.forEach(function (cb) { try { cb(s); } catch (e) { } }); }
   function sessionSnapshot() { var p = me(); return p ? { user: { id: p.id, email: p.email }, profile: publicProfile(p) } : null; }
@@ -148,6 +149,7 @@ window.createDemoApi = function (DEFAULTS) {
 
     auth: {
       current: function () { return delay(sessionSnapshot()); },
+      isBlocked: function () { return gone(sessionId()); },
       onChange: function (cb) { listeners.push(cb); },
       signUp: async function (o) {
         var d = load();
@@ -165,7 +167,7 @@ window.createDemoApi = function (DEFAULTS) {
         var d = load(); email = (email || '').toLowerCase();
         var p = d.profiles.filter(function (x) { return x.email === email; })[0];
         if (!p || p.pw !== hash(password)) throw new Error('이메일 또는 비밀번호가 맞지 않아요.');
-        if (p.status === 'blocked') throw new Error('이용이 제한된 계정이에요. 관리자에게 문의해 주세요.');
+        if (p.status === 'blocked') throw new Error('이용이 제한된 계정이에요. 교회로 문의해 주세요.');
         if (p.status === 'withdrawn') throw new Error('탈퇴한 계정이에요.');
         localStorage.setItem(SKEY, p.id); emit();
         return publicProfile(p);
@@ -199,11 +201,39 @@ window.createDemoApi = function (DEFAULTS) {
       },
       remove: async function (id) {
         needAdmin(); var d = load();
+        if (gone(id)) { // 내보낸 사람: 숨겨 둔 일정과 대신 적은 기도제목이 다시 보이지 않게 함께 지움
+          d.events = events().filter(function (e) { return e.created_by !== id; });
+          d.prayers = prayers().filter(function (a) { return a.created_by !== id; });
+        }
         d.profiles = d.profiles.filter(function (p) { return p.id !== id; });
         d.answers = d.answers.filter(function (a) { return a.user_id !== id; });
         d.qna = d.qna.filter(function (a) { return a.user_id !== id; });
         d.prayers = prayers().filter(function (a) { return a.user_id !== id; });
+        d.removals = (d.removals || []).filter(function (r) { return r.user_id !== id; });
         persist();
+      },
+      kick: async function (id, reason) {
+        needAdmin(); var d = load(), p = find('profiles', id);
+        if (p.id === me().id) throw new Error('나 자신은 내보낼 수 없어요.');
+        if (p.role === 'admin') throw new Error('관리자 권한을 먼저 해제해 주세요.');
+        if (p.status !== 'active' && p.status !== 'pending') throw new Error('이미 내보냈거나 탈퇴한 회원이에요.');
+        (d.removals = d.removals || []).unshift({ id: U.uid(), user_id: id, reason: reason, prev_status: p.status, removed_by: me().name, removed_at: now(), restored_by: null, restored_at: null });
+        p.status = 'blocked'; persist();
+      },
+      restore: async function (id) {
+        needAdmin(); var p = find('profiles', id), r = (load().removals || []).filter(function (x) { return x.user_id === id && !x.restored_at; })[0];
+        if (!gone(id)) throw new Error('내보낸 회원이 아니에요.');
+        if (r) { r.restored_by = me().name; r.restored_at = now(); }
+        p.status = r ? r.prev_status : 'active'; persist();
+      },
+      removals: async function (id) { needAdmin(); return clone((load().removals || []).filter(function (r) { return r.user_id === id; })); },
+      removedPosts: async function (id) {
+        needAdmin(); if (!gone(id)) return [];
+        var d = load(), by = function (k) { return function (x) { return x[k] === id; }; }, as = function (kind, f) { return function (x) { return { kind: kind, body: f(x), created_at: x.created_at }; }; };
+        return d.answers.filter(by('user_id')).map(as('나눔', function (x) { return x.body; }))
+          .concat(d.qna.filter(by('user_id')).map(as('질문', function (x) { return x.title + '\n' + x.body; })),
+            prayers().filter(function (x) { return x.user_id === id || x.created_by === id; }).map(as('기도제목', function (x) { return x.body; })),
+            events().filter(by('created_by')).map(as('일정', function (x) { return x.title + (x.memo ? '\n' + x.memo : ''); }))).sort(byDesc('created_at'));
       }
     },
 
@@ -311,7 +341,7 @@ window.createDemoApi = function (DEFAULTS) {
     prayers: {
       list: async function (week) {
         var p = needMember();
-        return delay(clone(prayers().filter(function (x) { return x.week_of === week; })).map(function (x) { x.mine = x.user_id === p.id; x.can_delete = x.mine || x.created_by === p.id || isAdmin(); return x; }));
+        return delay(clone(prayers().filter(function (x) { return x.week_of === week && !gone(x.user_id) && !gone(x.created_by); })).map(function (x) { x.mine = x.user_id === p.id; x.can_delete = x.mine || x.created_by === p.id || isAdmin(); return x; }));
       },
       listMine: async function () { var p = needMember(); return clone(prayers().filter(function (x) { return x.user_id === p.id; }).sort(byDesc('week_of'))); },
       save: async function (o) {
@@ -331,13 +361,13 @@ window.createDemoApi = function (DEFAULTS) {
       marks: async function (weeks) {
         var p = needMember(), d = checks();
         return prayers().filter(function (x) { return !weeks || weeks.indexOf(x.week_of) >= 0; }).map(function (x) {
-          var c = (d.prayer_checks[x.id] || []).filter(function (u) { return find('profiles', u); }), a = d.prayer_answers[x.id];
+          var c = (d.prayer_checks[x.id] || []).filter(function (u) { return find('profiles', u) && !gone(u); }), a = d.prayer_answers[x.id];
           return { id: x.id, names: c.map(function (u) { return find('profiles', u).name; }), me: c.indexOf(p.id) >= 0, answered_at: a ? a.at : null, answered_name: a ? (find('profiles', a.by) || {}).name : null, can_undo: !!a && (isAdmin() || [a.by, x.user_id, x.created_by].indexOf(p.id) >= 0) };
         });
       },
       tree: async function () {
         var p = needMember(), by = {}; (await api.prayers.marks()).forEach(function (m) { by[m.id] = m; });
-        return delay(clone(prayers()).map(function (x) { x.mine = x.user_id === p.id; return Object.assign(x, by[x.id]); }).sort(byDesc('week_of')));
+        return delay(clone(prayers().filter(function (x) { return !gone(x.user_id) && !gone(x.created_by); })).map(function (x) { x.mine = x.user_id === p.id; return Object.assign(x, by[x.id]); }).sort(byDesc('week_of')));
       },
       pray: async function (id, on) { var p = needMember(), d = checks(), c = (d.prayer_checks[id] || []).filter(function (u) { return u !== p.id; }); d.prayer_checks[id] = on ? c.concat(p.id) : c; persist(); },
       answer: async function (id, on) { var p = needMember(), d = checks(); if (on) d.prayer_answers[id] = { by: p.id, at: now() }; else delete d.prayer_answers[id]; persist(); },
@@ -349,7 +379,7 @@ window.createDemoApi = function (DEFAULTS) {
     calendar: {
       range: async function (from, to) {
         var p = needMember();
-        var ev = events().filter(function (e) { return e.starts_on <= to && (e.repeats ? !e.repeat_until || e.repeat_until >= from || e.ends_on >= from : e.ends_on >= from); }).map(function (e) {
+        var ev = events().filter(function (e) { return !gone(e.created_by) && e.starts_on <= to && (e.repeats ? !e.repeat_until || e.repeat_until >= from || e.ends_on >= from : e.ends_on >= from); }).map(function (e) {
           var o = clone(e), by = find('profiles', e.created_by); o.author = by ? by.name : null; o.can_edit = isAdmin() || e.created_by === p.id; delete o.created_by; return o;
         });
         var bd = load().profiles.filter(function (x) { return x.status === 'active' && x.birthday && x.birthday_open !== false; }).map(function (x) { return { name: x.name, birthday: x.birthday, mine: x.id === p.id }; });
@@ -409,7 +439,7 @@ window.createDemoApi = function (DEFAULTS) {
       listByQuestion: async function (qid) {
         if (!isMember()) return null; // null = 로그인 필요
         var d = load(), p = me(), admin = isAdmin();
-        return d.answers.filter(function (a) { return String(a.question_id) === String(qid); })
+        return d.answers.filter(function (a) { return String(a.question_id) === String(qid) && !gone(a.user_id); })
           .sort(function (a, b) { return a.created_at < b.created_at ? -1 : 1; })
           .map(function (a) {
             var o = clone(a);
@@ -472,12 +502,12 @@ window.createDemoApi = function (DEFAULTS) {
       list: async function () {
         var p = me(), admin = isAdmin(), member = isMember();
         if (!p) return null;
-        return clone(load().qna.filter(function (q) { return admin || q.user_id === p.id || (!q.is_private && member); }).sort(byDesc('created_at')))
+        return clone(load().qna.filter(function (q) { return !gone(q.user_id) && (admin || q.user_id === p.id || (!q.is_private && member)); }).sort(byDesc('created_at')))
           .map(function (q) { q.mine = q.user_id === p.id; return q; });
       },
       get: async function (id) {
         var p = me(), q = find('qna', id);
-        if (!q || !p) throw new Error('글을 찾을 수 없어요.');
+        if (!q || !p || gone(q.user_id)) throw new Error('글을 찾을 수 없어요.');
         if (!(isAdmin() || q.user_id === p.id || (!q.is_private && isMember()))) throw new Error('비공개 글이에요.');
         var o = clone(q); o.mine = q.user_id === p.id; return o;
       },
@@ -695,7 +725,7 @@ window.createDemoApi = function (DEFAULTS) {
       needAdmin(); var d = load(), wk = Date.now() - 7 * 864e5;
       var cur = await api.questions.current();
       return {
-        members: d.profiles.filter(function (p) { return p.status !== 'withdrawn'; }).length,
+        members: d.profiles.filter(function (p) { return p.status === 'active' || p.status === 'pending'; }).length,
         pending: d.profiles.filter(function (p) { return p.status === 'pending'; }).length,
         newMembers: d.profiles.filter(function (p) { return new Date(p.created_at).getTime() > wk; }).length,
         inquiriesNew: d.inquiries.filter(function (r) { return r.status === 'new'; }).length,

@@ -431,6 +431,27 @@
     }, { passive: false });
   };
 
+  // 내보낸 계정: 로그아웃하고 짧게만 안내 (사유는 보여 주지 않음)
+  function blockedNotice() {
+    if (window.Scores) Scores.clearCache();
+    var mail = (App.content.church || {}).email;
+    U.modal({ title: '안내', html: '<p class="confirm-msg">이용이 제한된 계정이에요. 교회로 문의해 주세요.</p>' + (mail ? '<p class="muted small"><a href="mailto:' + esc(mail) + '">' + esc(mail) + '</a></p>' : '') +
+      '<div class="modal-actions"><button class="btn btn-primary" data-close>확인</button></div>' });
+  }
+  function kicked() { App.session = null; App.api.auth.signOut().catch(function () { }); App.shell = null; App.go('/', true); blockedNotice(); }
+  // 앱을 켜 둔 채로 내보내졌거나 승인됐는지 1분에 한 번까지만 확인 (화면을 옮기거나 앱으로 돌아왔을 때). 자료는 DB 가 바로 막음
+  var checkedAt = 0;
+  App.recheck = async function () {
+    if (!App.session || Date.now() - checkedAt < 60000) return;
+    checkedAt = Date.now();
+    var snap; try { snap = await App.api.auth.current(); } catch (e) { return; }
+    if (!App.session) return;
+    if (!snap && App.api.auth.isBlocked()) return kicked();
+    var was = App.profile(), now = snap && snap.profile;
+    App.session = snap;
+    if (!now || was.status !== now.status || was.role !== now.role) App.refreshChrome();
+  };
+
   App.start = async function () {
     var cfg = window.INTO_CONFIG || {};
     App.lockZoom();
@@ -452,8 +473,11 @@
     try { App.content = await App.api.content.getAll(); }
     catch (e) { App.content = JSON.parse(JSON.stringify(window.INTO_DEFAULTS.content)); }
     try { App.session = await App.api.auth.current(); } catch (e) { App.session = null; }
+    checkedAt = Date.now();
+    if (App.api.auth.isBlocked()) { App.api.auth.signOut().catch(function () { }); blockedNotice(); }
 
     App.api.auth.onChange(function (snap, event) {
+      if (!snap && App.session && App.api.auth.isBlocked()) { kicked(); return; }
       App.session = snap;
       if (event === 'PASSWORD_RECOVERY') { App.go('/reset', true); return; }
       App.refreshChrome(); Push.sync();
@@ -467,6 +491,8 @@
     }
 
     window.addEventListener('hashchange', App.render);
+    window.addEventListener('hashchange', App.recheck);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) App.recheck(); });
     window.addEventListener('scroll', function () {
       // 아이폰 앱에서는 시계 줄과 색이 어긋나지 않게 헤더를 밝은 색 그대로 두고 그림자만 줌 (시계 줄이 어두운 예전 앱만 예외)
       var t = $('#topbar'), h = document.documentElement.classList;

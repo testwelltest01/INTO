@@ -572,26 +572,27 @@
     if (!ctx.alive()) return;
     var q = '', st = ctx.query.status || 'all', teamOnly = ctx.query.team === 'worship';
     var meId = App.profile().id;
-    var ST = [['active', '정상'], ['pending', '승인 대기'], ['blocked', '이용 제한'], ['withdrawn', '탈퇴']];
+    var ST = [['active', '정상'], ['pending', '승인 대기'], ['blocked', '내보냄'], ['withdrawn', '탈퇴']];
     ctx.el.innerHTML = toolbar(
       '<input class="search" type="search" placeholder="이름·이메일·연락처 검색" id="msearch"><div class="chips" id="mchips"></div>',
       '<button class="btn btn-ghost btn-sm" data-csv>' + icon('download') + '엑셀(CSV)</button>') +
       '<div id="mtable"></div>';
+    function here(m) { return m.status === 'active' || m.status === 'pending'; }
     function draw() {
       var shown = list.filter(function (m) {
         var hay = (m.name + ' ' + m.email + ' ' + (m.phone || '')).toLowerCase();
-        return (st === 'all' ? m.status !== 'withdrawn' : m.status === st) && (!q || hay.indexOf(q) >= 0) && (!teamOnly || (m.teams || []).indexOf('worship') >= 0);
+        return (st === 'all' ? here(m) : m.status === st) && (!q || hay.indexOf(q) >= 0) && (!teamOnly || (m.teams || []).indexOf('worship') >= 0);
       });
       ctx.el.querySelector('#mchips').innerHTML = [['all', '전체']].concat(ST).map(function (x) {
-        var n = list.filter(function (m) { return x[0] === 'all' ? m.status !== 'withdrawn' : m.status === x[0]; }).length;
+        var n = list.filter(function (m) { return x[0] === 'all' ? here(m) : m.status === x[0]; }).length;
         return '<button class="chip-btn' + (st === x[0] ? ' on' : '') + '" data-st="' + x[0] + '">' + x[1] + ' <small>' + n + '</small></button>';
       }).join('') + '<button class="chip-btn' + (teamOnly ? ' on' : '') + '" data-teamonly>' + icon('music', 'inline-ic') + '찬양팀 <small>' + list.filter(function (m) { return (m.teams || []).indexOf('worship') >= 0; }).length + '</small></button>';
       ctx.el.querySelector('#mtable').innerHTML = panel('회원 ' + shown.length + '명', table(['이름', '이메일', '연락처', '생일', '가입일', '상태', '권한', '찬양팀', ''], shown.map(function (m) {
         return { cells: ['<b class="nw">' + esc(m.name) + '</b>' + (m.id === meId ? ' <span class="chip">나</span>' : ''), esc(m.email || ''), '<span class="nw">' + esc(m.phone || '-') + '</span>', '<span class="nw">' + (Calendar.label(m.birthday) || '-') + '</span>', '<span class="nw">' + U.fmtDate(m.created_at) + '</span>',
-          '<select data-mst="' + m.id + '"' + (m.id === meId ? ' disabled' : '') + '>' + ST.map(function (s) { return '<option value="' + s[0] + '"' + (m.status === s[0] ? ' selected' : '') + '>' + s[1] + '</option>'; }).join('') + '</select>',
-          '<select data-mrole="' + m.id + '"' + (m.id === meId ? ' disabled' : '') + '><option value="member"' + (m.role === 'member' ? ' selected' : '') + '>성도</option><option value="admin"' + (m.role === 'admin' ? ' selected' : '') + '>관리자</option></select>',
-          '<label class="switch sm"><input type="checkbox" data-team="' + m.id + '"' + ((m.teams || []).indexOf('worship') >= 0 ? ' checked' : '') + '><i></i></label>',
-          (m.status === 'pending' ? '<button class="btn btn-sm btn-primary" data-approve="' + m.id + '">승인</button> ' : '') + (m.id === meId ? '' : '<button class="icon-btn danger-text" data-mdel="' + m.id + '" aria-label="삭제">' + icon('trash') + '</button>')] };
+          m.status === 'blocked' ? '<span class="chip chip-danger">내보냄</span>' : '<select data-mst="' + m.id + '"' + (m.id === meId ? ' disabled' : '') + '>' + ST.filter(function (s) { return s[0] !== 'blocked'; }).map(function (s) { return '<option value="' + s[0] + '"' + (m.status === s[0] ? ' selected' : '') + '>' + s[1] + '</option>'; }).join('') + '</select>',
+          '<select data-mrole="' + m.id + '"' + (m.id === meId || m.status === 'blocked' ? ' disabled' : '') + '><option value="member"' + (m.role === 'member' ? ' selected' : '') + '>성도</option><option value="admin"' + (m.role === 'admin' ? ' selected' : '') + '>관리자</option></select>',
+          '<label class="switch sm"><input type="checkbox" data-team="' + m.id + '"' + ((m.teams || []).indexOf('worship') >= 0 ? ' checked' : '') + (m.status === 'blocked' ? ' disabled' : '') + '><i></i></label>',
+          (m.status === 'pending' ? '<button class="btn btn-sm btn-primary" data-approve="' + m.id + '">승인</button> ' : '') + (m.status === 'blocked' ? '<button class="btn btn-sm btn-ghost" data-mlog="' + m.id + '">기록·다시 받기</button> ' : here(m) && m.id !== meId ? '<button class="btn btn-sm btn-ghost danger-text" data-mkick="' + m.id + '">내보내기</button> ' : '') + (m.id === meId ? '' : '<button class="icon-btn danger-text" data-mdel="' + m.id + '" aria-label="삭제">' + icon('trash') + '</button>')] };
       }), { empty: '해당하는 회원이 없어요.' }));
       U.$$('[data-st]', ctx.el).forEach(function (b) { b.onclick = function () { st = b.dataset.st; draw(); }; });
       var to = ctx.el.querySelector('[data-teamonly]'); if (to) to.onclick = function () { teamOnly = !teamOnly; draw(); };
@@ -611,12 +612,51 @@
           await upd(s.dataset.mrole, { role: s.value });
         });
       });
+      U.$$('[data-mkick]', ctx.el).forEach(function (b) { b.onclick = guard(async function () { await kick(find(b.dataset.mkick)); }); });
+      U.$$('[data-mlog]', ctx.el).forEach(function (b) { b.onclick = guard(async function () { await record(find(b.dataset.mlog)); }); });
       U.$$('[data-mdel]', ctx.el).forEach(function (b) {
         b.onclick = guard(async function () {
-          if (!(await U.confirm('이 회원과 작성한 나눔·질문을 모두 삭제할까요?\n(Supabase 로그인 계정 자체는 대시보드 Authentication 메뉴에서 삭제하세요)', '삭제', true))) return;
+          if (!(await U.confirm((find(b.dataset.mdel).status === 'blocked' ? '이 회원과 숨겨진 글(나눔·질문·일정, 대신 적은 것까지 모든 기도제목), 내보낸 기록을 모두 삭제할까요? 되돌릴 수 없어요.' : '이 회원과 작성한 나눔·질문·기도제목을 모두 삭제할까요?') + '\n(Supabase 로그인 계정 자체는 대시보드 Authentication 메뉴에서 삭제하세요)', '삭제', true))) return;
           await App.api.profiles.remove(b.dataset.mdel); list = list.filter(function (m) { return m.id !== b.dataset.mdel; }); draw(); U.toast('삭제했어요.');
         });
       });
+    }
+    function find(id) { return list.filter(function (m) { return m.id === id; })[0]; }
+    async function reload() { list = await App.api.profiles.list(); if (!ctx.alive()) return; draw(); App.refreshBadges(true); }
+    async function kick(m) {
+      if (m.role === 'admin') return U.toast('관리자 권한을 먼저 "성도"로 바꾼 뒤 내보낼 수 있어요.', 'error');
+      var done = await U.modal({
+        title: m.name + ' 님 내보내기',
+        html: '<form class="form"><p class="confirm-msg">바로 이용이 막히고, 남긴 나눔·질문·기도제목·일정은 성도들에게 보이지 않게 돼요. 나중에 다시 받을 수 있어요.</p>' +
+          '<label class="field"><span>사유 (관리자만 볼 수 있어요)</span><textarea name="reason" rows="3" maxlength="500"></textarea></label>' +
+          '<div class="modal-actions"><button type="button" class="btn btn-ghost" data-close>취소</button><button class="btn btn-danger" type="submit">내보내기</button></div></form>',
+        onMount: function (root, close) {
+          var f = root.querySelector('form');
+          f.onsubmit = async function (e) {
+            e.preventDefault();
+            var reason = f.reason.value.trim(), b = f.querySelector('[type=submit]');
+            if (!reason) { f.reason.focus(); return U.toast('사유를 적어 주세요.', 'error'); }
+            U.busy(b, true);
+            try { await App.api.profiles.kick(m.id, reason); close(true); } catch (err) { U.toast(U.errMsg(err), 'error'); U.busy(b, false); }
+          };
+        }
+      });
+      if (done) { U.toast(m.name + ' 님을 내보냈어요.'); await reload(); }
+    }
+    async function record(m) {
+      var r = await Promise.all([App.api.profiles.removals(m.id), App.api.profiles.removedPosts(m.id)]);
+      if (!ctx.alive()) return;
+      var back = await U.modal({
+        title: m.name + ' 님 기록', leave: true,
+        html: (r[0].length ? r[0].map(function (x) {
+          return '<div class="rm-log"><p class="muted small">' + U.fmtDate(x.removed_at, true) + ' · ' + esc(x.removed_by) + ' 님이 내보냄' + (x.restored_at ? '<br>' + U.fmtDate(x.restored_at, true) + ' · ' + esc(x.restored_by) + ' 님이 다시 받음' : '') + '</p><p>' + text(x.reason) + '</p></div>';
+        }).join('') : '<p class="muted">남은 기록이 없어요.</p>') +
+          '<h4 class="rm-h">숨겨진 글 ' + r[1].length + '</h4>' + r[1].map(function (x) { return '<div class="rm-log"><p class="muted small">' + esc(x.kind) + ' · ' + U.fmtDate(x.created_at) + '</p><p>' + text(x.body) + '</p></div>'; }).join('') +
+          '<div class="modal-actions"><button class="btn btn-ghost" data-close>닫기</button><button class="btn btn-primary" data-back>다시 받기</button></div>',
+        onMount: function (root, close) { root.querySelector('[data-back]').onclick = function () { close(true); }; }
+      });
+      if (back !== true || !(await U.confirm(m.name + ' 님을 다시 받을까요?\n숨겨진 글도 성도들에게 다시 보여요.', '다시 받기'))) return;
+      await App.api.profiles.restore(m.id); U.toast('다시 받았어요.'); await reload();
     }
     async function upd(id, o) {
       var m = await App.api.profiles.update(id, o);
@@ -626,7 +666,7 @@
     ctx.el.querySelector('#msearch').oninput = U.debounce(function (e) { q = e.target.value.trim().toLowerCase(); draw(); }, 150);
     ctx.el.querySelector('[data-csv]').onclick = function () {
       U.downloadCSV('회원명단_' + U.ymd(new Date()) + '.csv', ['이름', '이메일', '연락처', '생일', '가입일', '상태', '권한', '찬양팀'],
-        list.map(function (m) { return [m.name, m.email, m.phone || '', Calendar.label(m.birthday), U.fmtDate(m.created_at), { active: '정상', pending: '승인 대기', blocked: '이용 제한', withdrawn: '탈퇴' }[m.status], m.role === 'admin' ? '관리자' : '성도', (m.teams || []).indexOf('worship') >= 0 ? 'Y' : '']; }));
+        list.map(function (m) { return [m.name, m.email, m.phone || '', Calendar.label(m.birthday), U.fmtDate(m.created_at), { active: '정상', pending: '승인 대기', blocked: '내보냄', withdrawn: '탈퇴' }[m.status], m.role === 'admin' ? '관리자' : '성도', (m.teams || []).indexOf('worship') >= 0 ? 'Y' : '']; }));
     };
     draw();
   }, Object.assign({ title: '회원 관리' }, A));

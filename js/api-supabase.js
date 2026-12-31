@@ -29,7 +29,8 @@ window.createSupabaseApi = function (DEFAULTS, cfg) {
     if (!s) { state.user = null; state.profile = null; return null; }
     state.user = s.user;
     var p = ok(await sb.from('profiles').select('*').eq('id', s.user.id).maybeSingle());
-    if (!p || p.status === 'withdrawn') {
+    state.blocked = !!p && p.status === 'blocked';
+    if (!p || p.status === 'withdrawn' || state.blocked) {
       await sb.auth.signOut(); state.user = null; state.profile = null; return null;
     }
     state.profile = p;
@@ -88,6 +89,7 @@ window.createSupabaseApi = function (DEFAULTS, cfg) {
 
     auth: {
       current: snapshot,
+      isBlocked: function () { return !!state.blocked; },   // 마지막으로 확인했을 때 내보낸 계정이었는지
       onChange: function (cb) { listeners.push(cb); },
       signUp: async function (o) {
         var data = ok(await sb.auth.signUp({
@@ -99,10 +101,11 @@ window.createSupabaseApi = function (DEFAULTS, cfg) {
         return { needsConfirm: false, profile: (await snapshot() || {}).profile };
       },
       signIn: async function (email, password) {
-        ok(await sb.auth.signInWithPassword({ email: email, password: password }));
-        var p = ok(await sb.from('profiles').select('*').eq('id', (await sb.auth.getUser()).data.user.id).maybeSingle());
+        var u = ok(await sb.auth.signInWithPassword({ email: email, password: password })).user;
+        var p = ok(await sb.from('profiles').select('*').eq('id', u.id).maybeSingle());
+        if (!p && state.blocked) throw new Error('이용이 제한된 계정이에요. 교회로 문의해 주세요.'); // 위의 상태 확인(snapshot)이 먼저 로그아웃시킨 때
         if (!p) { await sb.auth.signOut(); throw new Error('회원 정보를 찾을 수 없어요. 관리자에게 문의해 주세요.'); }
-        if (p.status === 'blocked') { await sb.auth.signOut(); throw new Error('이용이 제한된 계정이에요. 관리자에게 문의해 주세요.'); }
+        if (p.status === 'blocked') { await sb.auth.signOut(); throw new Error('이용이 제한된 계정이에요. 교회로 문의해 주세요.'); }
         if (p.status === 'withdrawn') { await sb.auth.signOut(); throw new Error('탈퇴한 계정이에요.'); }
         state.profile = p;
         return p;
@@ -133,7 +136,12 @@ window.createSupabaseApi = function (DEFAULTS, cfg) {
       },
       list: async function () { return ok(await sb.from('profiles').select('*').order('created_at', { ascending: false })); },
       update: async function (id, o) { return ok(await sb.from('profiles').update(pick(o, ['name', 'phone', 'role', 'status', 'teams'])).eq('id', id).select().single()); },
-      remove: async function (id) { ok(await sb.from('profiles').delete().eq('id', id)); }
+      remove: async function (id) { ok(await sb.from('profiles').delete().eq('id', id)); },
+      // 내보내기·다시 받기: 기록과 함께 DB 함수로만 바뀜 (migrations/017)
+      kick: async function (id, reason) { ok(await sb.rpc('member_remove', { p_user: id, p_reason: reason })); },
+      restore: async function (id) { ok(await sb.rpc('member_restore', { p_user: id })); },
+      removals: async function (id) { return ok(await sb.from('member_removals').select('*').eq('user_id', id).order('removed_at', { ascending: false })); },
+      removedPosts: async function (id) { return ok(await sb.rpc('member_removed_posts', { p_user: id })); }
     },
 
     content: {
@@ -507,7 +515,7 @@ window.createSupabaseApi = function (DEFAULTS, cfg) {
       var wk = new Date(Date.now() - 7 * 864e5).toISOString();
       var cur = await api.questions.current();
       var res = await Promise.all([
-        cnt(sb.from('profiles').select('id', { count: 'exact', head: true }).neq('status', 'withdrawn')),
+        cnt(sb.from('profiles').select('id', { count: 'exact', head: true }).in('status', ['active', 'pending'])),
         cnt(sb.from('profiles').select('id', { count: 'exact', head: true }).eq('status', 'pending')),
         cnt(sb.from('profiles').select('id', { count: 'exact', head: true }).gte('created_at', wk)),
         cnt(sb.from('inquiries').select('id', { count: 'exact', head: true }).eq('status', 'new')),
