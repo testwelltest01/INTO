@@ -1539,6 +1539,38 @@ drop policy if exists "events: hide removed" on public.events;
 create policy "events: hide removed" on public.events as restrictive for all
   using (not private.is_removed(created_by)) with check (not private.is_removed(created_by));
 
+-- 내보낸 사람의 좋아요·기도 표시와, 숨긴 글에 달린 표시도 직접 읽을 수 없게 함 (아래 글 조회에는 위의 숨김 정책이 그대로 적용됨)
+drop policy if exists "likes: hide removed" on public.answer_likes;
+create policy "likes: hide removed" on public.answer_likes as restrictive for select using (
+  user_id = auth.uid() or (not private.is_removed(user_id) and exists (select 1 from public.answers a where a.id = answer_id)));
+drop policy if exists "prayer checks: hide removed" on public.prayer_checks;
+create policy "prayer checks: hide removed" on public.prayer_checks as restrictive for select using (
+  user_id = auth.uid() or (not private.is_removed(user_id) and exists (select 1 from public.prayers p where p.id = prayer_id)));
+-- 내보낸 사람이 눌러 둔 응답 표시는 되돌릴 수 있는 사람(관리자, 기도제목의 주인, 적은 사람)에게만 보임
+drop policy if exists "prayer answers: hide removed" on public.prayer_answers;
+create policy "prayer answers: hide removed" on public.prayer_answers as restrictive for select using (
+  exists (select 1 from public.prayers p where p.id = prayer_id
+    and (not private.is_removed(prayer_answers.user_id) or public.is_admin() or p.user_id = auth.uid() or p.created_by = auth.uid())));
+
+-- 내보낸 사람 본인: 로그인이 남아 있어도 자기 기록까지 읽거나 지울 수 없음 (다시 받으면 그대로 돌아옴)
+do $$
+declare t text;
+begin
+  foreach t in array array['game_scores', 'game_wallets', 'bible_reads', 'answer_likes', 'prayer_checks', 'prayer_answers', 'mix_rooms', 'mix_members'] loop
+    execute format('drop policy if exists "removed account: no access" on public.%I', t);
+    execute format('create policy "removed account: no access" on public.%I as restrictive for all
+      using (not (select private.is_removed(auth.uid()))) with check (not (select private.is_removed(auth.uid())))', t);
+  end loop;
+end $$;
+drop policy if exists "media: member delete own" on storage.objects;
+create policy "media: member delete own" on storage.objects
+  for delete using (
+    bucket_id = 'media'
+    and (storage.foldername(name))[1] = 'members'
+    and (storage.foldername(name))[2] = auth.uid()::text
+    and not (select private.is_removed(auth.uid()))
+  );
+
 -- 기도·응답 표시와 달력은 정책을 거치지 않는 함수라서 따로 뺌 (012, 013 의 함수에 is_removed 조건만 더함)
 create or replace function public.prayer_marks(p_weeks date[] default null)
 returns jsonb language sql stable security definer set search_path = public as $$

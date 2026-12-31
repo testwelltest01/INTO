@@ -443,7 +443,7 @@ window.createDemoApi = function (DEFAULTS) {
           .sort(function (a, b) { return a.created_at < b.created_at ? -1 : 1; })
           .map(function (a) {
             var o = clone(a);
-            var likes = d.answer_likes.filter(function (l) { return l.answer_id === a.id; });
+            var likes = d.answer_likes.filter(function (l) { return l.answer_id === a.id && !gone(l.user_id); });
             o.like_count = likes.length;
             o.liked = likes.some(function (l) { return l.user_id === p.id; });
             o.mine = a.user_id === p.id;
