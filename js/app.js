@@ -95,8 +95,11 @@
 
   // 소식·달력·영상·갤러리는 '둘러보기' 하나로 모음 (PC 위 메뉴와 하단 탭)
   var TOP_NAV = [['/q', '이번 주 나눔'], ['/tree', '기도나무'], ['/news', '둘러보기']];
+  // 방문자(로그인 전 · 승인 대기 중)에게는 볼 수 있는 것만. 나눔지 읽기와 조 나누기 참가는 방문자도 됨
+  var VISITOR_NAV = [['/contact', '예배 문의'], ['/news', '교회 소식'], ['/videos', '영상'], ['/gallery', '갤러리'], ['/q', '이번 주 말씀'], ['/mix', '나눔 조 나누기']];
+  var VISITOR_TOP = [['/news', '둘러보기'], ['/contact', '예배 문의']];
   App.browseTabs = function (on) {
-    return '<div class="seg-tabs container">' + [['/news', '교회 소식'], ['/calendar', '달력'], ['/videos', '영상'], ['/gallery', '갤러리']].map(function (n) { return '<a href="#' + n[0] + '" class="' + (on === n[0] ? 'on' : '') + '">' + n[1] + '</a>'; }).join('') + '</div>';
+    return '<div class="seg-tabs container">' + [['/news', '교회 소식'], ['/calendar', '달력'], ['/videos', '영상'], ['/gallery', '갤러리']].filter(function (n) { return n[0] !== '/calendar' || on === n[0] || App.isMember(); }).map(function (n) { return '<a href="#' + n[0] + '" class="' + (on === n[0] ? 'on' : '') + '">' + n[1] + '</a>'; }).join('') + '</div>';
   };
 
   App.brandHTML = function () {
@@ -115,21 +118,13 @@
         App.demoBanner() +
         '<header class="topbar" id="topbar">' +
           '<div class="topbar-in">' + App.brandHTML() +
-            '<nav class="topnav" aria-label="주 메뉴">' +
-              PUBLIC_NAV.map(function (n) { return '<a href="#' + n[0] + '" data-nav="' + n[0] + '">' + n[1] + '</a>'; }).join('') +
-              '<span class="topnav-sep"></span>' +
-              TOP_NAV.map(function (n) { return '<a href="#' + n[0] + '" data-nav="' + n[0] + '">' + n[1] + '</a>'; }).join('') +
-            '</nav>' +
+            '<nav class="topnav" id="topnav" aria-label="주 메뉴"></nav>' +
             '<div class="top-actions" id="top-actions"></div>' +
           '</div>' +
         '</header>' +
         '<main id="view" class="view"></main>' +
         '<footer id="footer" class="footer"></footer>' +
-        '<nav class="tabbar" id="tabbar" aria-label="하단 메뉴">' +
-          App.tab('/', 'home', '홈') + App.tab('/q', 'trio', '나눔') +
-          '<a href="#/tree" data-nav="/tree" class="tab tab-tree" aria-label="나무"><i>' + icon('tree') + '</i></a>' +
-          App.tab('/news', 'browse', '둘러보기') + App.tab('/me', 'user', 'MY') +
-        '</nav>' +
+        '<nav class="tabbar" id="tabbar" aria-label="하단 메뉴"></nav>' +
         '<div class="drawer" id="drawer" aria-hidden="true"></div>' +
         '<div class="drawer-dim" id="drawer-dim"></div>';
       $('#drawer-dim').onclick = function () { document.body.classList.remove('drawer-open'); };
@@ -185,9 +180,24 @@
     }).join('');
   };
 
-  App.tab = function (path, ic, label) {
-    return '<a href="#' + path + '" data-nav="' + path + '" class="tab" aria-label="' + label + '">' + icon(ic) + '</a>';
+  App.tab = function (path, ic, label, show) {
+    return '<a href="#' + path + '" data-nav="' + path + '" class="tab" aria-label="' + label + '">' + icon(ic) + (show ? '<span>' + label + '</span>' : '') + '</a>';
   };
+  // 위 메뉴(PC)와 하단 탭: 성도용과 방문자용. 로그인·승인·로그아웃으로 바뀔 때만 다시 그림
+  function paintNav() {
+    var bar = $('#tabbar'), kind = App.isMember() ? 'member' : App.isLoggedIn() ? 'pending' : 'guest';
+    if (!bar || bar.dataset.kind === kind) return;
+    var member = kind === 'member', link = function (n) { return '<a href="#' + n[0] + '" data-nav="' + n[0] + '">' + n[1] + '</a>'; };
+    bar.dataset.kind = kind; bar.classList.toggle('visitor', !member);
+    bar.innerHTML = member
+      ? App.tab('/', 'home', '홈') + App.tab('/q', 'trio', '나눔') +
+        '<a href="#/tree" data-nav="/tree" class="tab tab-tree" aria-label="나무"><i>' + icon('tree') + '</i></a>' +
+        App.tab('/news', 'browse', '둘러보기') + App.tab('/me', 'user', 'MY')
+      : App.tab('/', 'home', '홈', true) + App.tab('/worship', 'calendar', '예배 안내', true) + App.tab('/contact', 'mail', '문의하기', true) + App.tab('/news', 'browse', '둘러보기', true) +
+        (kind === 'pending' ? App.tab('/me', 'user', 'MY', true) : App.tab('/login', 'user', '로그인', true));
+    $('#topnav').innerHTML = PUBLIC_NAV.map(link).join('') + '<span class="topnav-sep"></span>' + (member ? TOP_NAV : VISITOR_TOP).map(link).join('');
+    Live.paint();
+  }
 
   App.demoBanner = function () {
     if (App.api.mode !== 'demo') return '';
@@ -204,6 +214,7 @@
       if (n === '/news' && /^\/(calendar|videos|gallery)/.test(path) && a.closest('.tabbar, .topnav')) on = true;
       if (n === '/tree' && path === '/tree/bible' && a.closest('.drawer')) on = false;
       if (n === '/me' && (path === '/login' || path === '/signup')) on = true;
+      if (n === '/login' && path === '/signup') on = true;
       a.classList.toggle('active', on);
     });
   };
@@ -222,6 +233,7 @@
         $('#menu-btn').onclick = App.openDrawer;
         var ip = acts.querySelector('[data-install-top]'); if (ip) ip.onclick = App.install;
       }
+      paintNav();
       App.renderFooter();
       App.renderDrawer();
     } else {
@@ -247,18 +259,18 @@
 
   App.renderDrawer = function () {
     var d = $('#drawer'); if (!d) return;
-    var p = App.profile();
+    var p = App.profile(), member = App.isMember();
     d.innerHTML =
       '<div class="drawer-head">' + App.brandHTML() + '<button class="icon-btn" data-close-drawer aria-label="닫기">' + icon('close') + '</button></div>' +
       '<div class="drawer-user">' + (p
         ? '<div><strong>' + esc(p.name) + '</strong> 님' + (p.status === 'pending' ? ' <span class="chip chip-warn">승인 대기</span>' : '') + '<div class="muted small">' + esc(p.email || '') + '</div></div><a href="#/me" class="btn btn-sm btn-ghost">MY</a>'
         : '<div class="muted">로그인하고 나눔에 참여해 보세요</div><a href="#/login" class="btn btn-sm btn-primary">로그인</a>') + '</div>' +
       '<div class="drawer-group"><div class="drawer-label">INTO CHURCH</div>' +
-        PUBLIC_NAV.map(function (n) { return '<a href="#' + n[0] + '" data-nav="' + n[0] + '">' + n[1] + '</a>'; }).join('') + '</div>' +
+        PUBLIC_NAV.concat(member ? [['/welcome', '처음 오신 분께']] : []).map(function (n) { return '<a href="#' + n[0] + '" data-nav="' + n[0] + '">' + n[1] + '</a>'; }).join('') + '</div>' +
       '<div class="drawer-group"><div class="drawer-label">함께하기</div>' +
-        APP_NAV.map(function (n) { return '<a href="#' + n[0] + '" data-nav="' + n[0] + '">' + n[1] + '</a>'; }).join('') + '</div>' +
-      '<div class="drawer-group"><div class="drawer-label">찬양팀</div><a href="#/scores" data-nav="/scores">' + icon('music') + ' 콘티·악보 보기</a>' +
-        (App.canEditScores() ? '<a href="#/admin/scores">' + icon('edit') + ' 콘티·악보 수정</a>' : '') + '</div>' +
+        (member ? APP_NAV : VISITOR_NAV).map(function (n) { return '<a href="#' + n[0] + '" data-nav="' + n[0] + '">' + n[1] + '</a>'; }).join('') + '</div>' +
+      (member ? '<div class="drawer-group"><div class="drawer-label">찬양팀</div><a href="#/scores" data-nav="/scores">' + icon('music') + ' 콘티·악보 보기</a>' +
+        (App.canEditScores() ? '<a href="#/admin/scores">' + icon('edit') + ' 콘티·악보 수정</a>' : '') + '</div>' : '') +
       (App.isAdmin() ? '<div class="drawer-group"><a href="#/admin" class="drawer-admin">' + icon('settings') + ' 관리자 페이지</a></div>' : '') +
       '<div class="drawer-group">' +
         (App.canInstall() ? '<button class="drawer-install" data-install>' + icon('install') + ' 앱 설치 (홈 화면에 추가)</button>' : '') +
@@ -358,7 +370,7 @@
       '<div class="row-gap"><a class="btn btn-primary" href="#/login?next=' + next + '">로그인</a><a class="btn btn-ghost" href="#/signup?next=' + next + '">회원가입</a></div></div>';
   };
   App.pendingNotice = function () {
-    return '<div class="card notice-card">' + icon('clock') + '<div><b>가입 승인 대기 중</b><p class="muted small">관리자가 승인하면 나눔과 질문 게시판을 이용할 수 있어요.</p></div></div>';
+    return '<div class="card notice-card">' + icon('clock') + '<div><b>가입 승인 대기 중</b><p class="muted small">관리자가 승인하면 나눔·기도·달력 같은 성도 기능이 열려요.</p></div></div>';
   };
 
   // 파일 고르기 공통: opts.btn 은 올리는 동안 로딩으로 바뀌는 버튼
@@ -440,17 +452,27 @@
   }
   function kicked() { App.session = null; App.api.auth.signOut().catch(function () { }); App.shell = null; App.go('/', true); blockedNotice(); }
   // 앱을 켜 둔 채로 내보내졌거나 승인됐는지 1분에 한 번까지만 확인 (화면을 옮기거나 앱으로 돌아왔을 때). 자료는 DB 가 바로 막음
-  var checkedAt = 0;
+  //  unsure: 앱을 켤 때 인터넷이 끊겨 로그인 상태를 못 읽음 → 다시 이어지면 바로 확인해서 성도 화면으로 돌아감
+  var checkedAt = 0, unsure = false;
   App.recheck = async function () {
-    if (!App.session || Date.now() - checkedAt < 60000) return;
+    if (!(App.session || unsure) || Date.now() - checkedAt < (unsure ? 3000 : 60000)) return;
     checkedAt = Date.now();
     var snap; try { snap = await App.api.auth.current(); } catch (e) { return; }
-    if (!App.session) return;
+    if (!(App.session || unsure)) return;
+    unsure = false;
     if (!snap && App.api.auth.isBlocked()) return kicked();
-    var was = App.profile(), now = snap && snap.profile;
+    var was = App.profile() || {}, now = snap && snap.profile || {};
     App.session = snap;
-    if (!now || was.status !== now.status || was.role !== now.role) App.refreshChrome();
+    if (was.status === now.status && was.role === now.role) return;
+    App.refreshChrome();
+    if (was.status === 'pending' && now.status === 'active') U.toast('가입이 승인됐어요. 환영합니다!');
+    if (!writing()) App.render();   // 보고 있던 화면도 성도용과 방문자용이 다름 (홈·나무·달력·나눔 등)
   };
+  // 새로 그리면 지워질 것이 있는지: 쓰던 글, 하고 있는 게임
+  function writing() {
+    var path = App.currentPath();
+    return path === '/game' || !/^\/(login|signup)$/.test(path) && U.$$('.view input, .view textarea').some(function (x) { return /^(checkbox|radio)$/.test(x.type) ? x.checked !== x.defaultChecked : x.type !== 'hidden' && x.value !== x.defaultValue; });
+  }
 
   App.start = async function () {
     var cfg = window.INTO_CONFIG || {};
@@ -472,7 +494,7 @@
 
     try { App.content = await App.api.content.getAll(); }
     catch (e) { App.content = JSON.parse(JSON.stringify(window.INTO_DEFAULTS.content)); }
-    try { App.session = await App.api.auth.current(); } catch (e) { App.session = null; }
+    try { App.session = await App.api.auth.current(); } catch (e) { App.session = null; unsure = true; }
     checkedAt = Date.now();
     if (App.api.auth.isBlocked()) { App.api.auth.signOut().catch(function () { }); blockedNotice(); }
 
@@ -493,6 +515,7 @@
     window.addEventListener('hashchange', App.render);
     window.addEventListener('hashchange', App.recheck);
     document.addEventListener('visibilitychange', function () { if (!document.hidden) App.recheck(); });
+    window.addEventListener('online', App.recheck);
     window.addEventListener('scroll', function () {
       // 아이폰 앱에서는 시계 줄과 색이 어긋나지 않게 헤더를 밝은 색 그대로 두고 그림자만 줌 (시계 줄이 어두운 예전 앱만 예외)
       var t = $('#topbar'), h = document.documentElement.classList;
