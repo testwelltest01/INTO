@@ -1657,7 +1657,7 @@ returns boolean language sql stable set search_path = public as $$
   select coalesce(p_day between (now() at time zone 'Asia/Seoul')::date - 7 and (now() at time zone 'Asia/Seoul')::date + 1, false);
 $$;
 
--- 최근 7일: mine 은 내가 체크한 것, counts 는 함께한 사람 수. streak 은 하나라도 체크한 날이 이어진 수(오늘 아직이면 어제까지), days 는 모두 며칠인지
+-- 최근 7일: mine 은 내가 체크한 것, counts 는 함께한 사람 수(지난 7일보다 오래된 날은 물어도 알려 주지 않음). streak 은 하나라도 체크한 날이 이어진 수(오늘 아직이면 어제까지), days 는 모두 며칠인지
 create or replace function public.routine_home(p_day date)
 returns jsonb language sql stable security definer set search_path = public as $$
   with mine as (
@@ -1669,7 +1669,7 @@ returns jsonb language sql stable security definer set search_path = public as $
     'counts', (select coalesce(jsonb_object_agg(x.day, x.n), '{}'::jsonb) from (
       select c.day, jsonb_object_agg(c.kind, c.n) as n from (
         select r.day, r.kind, count(*) as n from public.routine_checks r join public.profiles p on p.id = r.user_id and p.status = 'active'
-        where r.day > p_day - 7 and r.day <= p_day and public.is_member() group by r.day, r.kind) c
+        where r.day > p_day - 7 and r.day <= p_day and private.routine_day(r.day) and public.is_member() group by r.day, r.kind) c
       group by c.day) x),
     'streak', case when (select max(day) from d) >= p_day - 1 then (select count(*) from g where run = (select max(run) from g)) else 0 end,
     'days', (select count(*) from d));

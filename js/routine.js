@@ -40,7 +40,7 @@
   /* ---------- 체크판: 홈과 루틴 화면에서 함께 씀 ---------- */
   // opt: { home: 홈이면 true (날짜를 고르지 않음), alive(), onDay(날짜) } → { reload(), day() }
   function board(el, opt) {
-    var base = today(), day = base, data = null, pending = 0, failed = null, seq = 0;
+    var base = today(), day = base, data = null, pending = 0, failed = null, seq = 0, want = {}; // want: 저장 중인 칸이 마지막에 되어야 할 모습
 
     function draw() {
       var f = el.contains(document.activeElement) && document.activeElement.dataset, focus = f && (f.kind ? '[data-kind="' + f.kind + '"]' : f.day ? '[data-day="' + f.day + '"]' : ''), week = [];
@@ -69,17 +69,21 @@
       if (d) { data = d; base = now; if (moved || day < shift(now, -6)) { day = now; if (opt.onDay) opt.onDay(day); } }
       draw();
     }
-    // 누르면 바로 바꾸고, 저장이 안 되면 되돌림
+    // 누르면 바로 바꾸고, 저장이 안 되면 되돌림. 같은 칸은 하나씩 저장해서, 빠르게 여러 번 눌러도 마지막 모습으로 남음
     async function toggle(kind) {
       if (today() !== base) { await load(); return U.toast('날짜가 바뀌었어요. 다시 눌러 주세요.'); }
-      var d = day, on = !has(data, d, kind);
+      var d = day, k = key(d, kind), on = !has(data, d, kind), saved = !on, busy = k in want;
       function put(v) {
+        if (v === has(data, d, kind)) return;
         var c = data.counts[d] = data.counts[d] || {};
         data.mine[d] = (data.mine[d] || []).filter(function (x) { return x !== kind; }).concat(v ? kind : []); c[kind] = Math.max(0, (c[kind] || 0) + (v ? 1 : -1)); draw();
       }
-      handled[key(d, kind)] = 1; pending++; put(on);
-      try { await App.api.routine.check(d, kind, on); } catch (e) { if (opt.alive()) { put(!on); U.toast(U.errMsg(e), 'error'); } }
-      pending--; if (!pending && opt.alive()) load();
+      handled[k] = 1; want[k] = on; put(on);
+      if (busy) return; // 먼저 누른 저장이 끝나면 아래에서 이어서 맞춤
+      pending++;
+      try { while (saved !== want[k]) { on = want[k]; await App.api.routine.check(d, kind, on); saved = on; } }
+      catch (e) { if (opt.alive()) { put(saved); U.toast(U.errMsg(e), 'error'); } }
+      delete want[k]; pending--; if (!pending && opt.alive()) load();
     }
     draw(); load();
     return { reload: load, data: function () { return data; } };

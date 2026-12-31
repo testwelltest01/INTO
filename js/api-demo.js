@@ -347,6 +347,7 @@ window.createDemoApi = function (DEFAULTS) {
           if (c.user_id === p.id) days[c.day] = 1;
           if (c.day < from) return;
           if (c.user_id === p.id) (mine[c.day] = mine[c.day] || []).push(c.kind);
+          if (c.day < dayAgo(7) || c.day > dayAgo(-1)) return;
           var n = counts[c.day] = counts[c.day] || {}; n[c.kind] = (n[c.kind] || 0) + 1;
         });
         var t = U.toDate(day), streak = 0; if (!days[day]) t.setDate(t.getDate() - 1);
