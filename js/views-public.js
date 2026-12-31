@@ -34,6 +34,7 @@
             '<div class="wq-title">' + esc(cur.title) + '</div>' +
             (cur.scripture ? '<div class="wq-verse">' + esc(cur.scripture) + (cur.preacher ? ' · ' + esc(cur.preacher) : '') + '</div>' : '') +
             (cur.questions && cur.questions.length ? '<div class="wq-first">Q1. ' + esc(cur.questions[0]) + '</div>' : '') +
+            '<div class="wq-first" data-quiz hidden></div>' +
             '<div class="wq-cta">나눔 남기기 ' + icon('chevron-right') + '</div></a>'
           : '<a class="wq-card wq-empty" href="#/q"><div class="wq-label">' + icon('book') + '이번 주 나눔</div><div class="wq-title">곧 이번 주 나눔지가 올라와요</div><div class="wq-cta">지난 나눔 보기 ' + icon('chevron-right') + '</div></a>') +
         '<div class="home-duo">' +
@@ -58,6 +59,10 @@
     App.api.bible.shelf().then(function (s) {
       var n = Object.keys(s.mine || {}).reduce(function (t, k) { return t + s.mine[k].length; }, 0);
       if (n) put('[data-bible]', '지금까지 ' + n + '장 읽었어요');
+    }).catch(function (e) { console.warn(e); });
+    if (cur) App.api.quiz.get(cur.id).then(function (z) {
+      var e = z && z.items && !z.done && ctx.alive() && ctx.el.querySelector('[data-quiz]');
+      if (e) { e.hidden = false; e.textContent = '설교 퀴즈 ' + z.count + '문제가 기다리고 있어요'; }
     }).catch(function (e) { console.warn(e); });
     // 지금 열려 있는 나눔 조 나누기가 있으면 맨 위에 알림
     if (App.api.mix) App.api.mix.listOpen().then(function (rs) {

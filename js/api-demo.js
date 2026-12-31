@@ -118,6 +118,24 @@ window.createDemoApi = function (DEFAULTS) {
     persist(); return d.events;
   }
 
+  // 설교 퀴즈 예시: 이번 주 나눔지에 세 문제
+  function quizzes() {
+    var d = load(); if (d.quizzes) return d;
+    var cur = d.weekly_questions.filter(U.isReleased).sort(byDesc('week_of'))[0];
+    d.quizzes = {}; d.quiz_results = [];
+    if (cur && /2:6/.test(cur.scripture || '')) {
+      d.quizzes[cur.id] = [
+        { type: 'choice', q: '예수님은 자기를 비워 어떤 모습을 가지셨나요?', options: ['왕의 모습', '종의 모습', '제사장의 모습', '천사의 모습'], answer: 1, note: '“자기를 비워 종의 형체를 가지사” (빌립보서 2:7)' },
+        { type: 'ox', q: '예수님은 십자가에 죽기까지 복종하셨다.', options: ['O', 'X'], answer: 0, note: '빌립보서 2장 8절 말씀이에요.' },
+        { type: 'choice', q: '빌립보서를 쓴 사람은 누구인가요?', options: ['베드로', '요한', '바울'], answer: 2, note: '' }
+      ];
+      d.quiz_results = [{ question_id: cur.id, user_id: 'u-2', picks: [1, 0, 2] }, { question_id: cur.id, user_id: 'u-admin', picks: [1, 0, 1] }];
+    }
+    persist(); return d;
+  }
+  function quizScore(items, picks) { return items.filter(function (x, i) { return x.answer === picks[i]; }).length; }
+  function quizOf(id) { return quizzes().quiz_results.filter(function (r) { return String(r.question_id) === String(id) && (find('profiles', r.user_id) || {}).status === 'active'; }); }
+
   // 매일 루틴 예시: 지난 며칠의 체크와 함께 나눈 큐티
   function dayAgo(n) { var t = new Date(); return U.ymd(new Date(t.getFullYear(), t.getMonth(), t.getDate() - n)); }
   function routines() {
@@ -206,7 +224,7 @@ window.createDemoApi = function (DEFAULTS) {
       },
       withdraw: async function () {
         var p = me(); if (!p) return;
-        var rt = routines(), mine = function (x) { return x.user_id !== p.id; }; ['routine_checks', 'qt_notes', 'qt_amens'].forEach(function (t) { rt[t] = rt[t].filter(mine); });
+        var rt = routines(), mine = function (x) { return x.user_id !== p.id; }; quizzes().quiz_results = quizzes().quiz_results.filter(mine); ['routine_checks', 'qt_notes', 'qt_amens'].forEach(function (t) { rt[t] = rt[t].filter(mine); });
         p.status = 'withdrawn'; p.name = '탈퇴한 회원'; p.phone = ''; p.birthday = null;
         persist(); localStorage.removeItem(SKEY); emit();
       },
@@ -227,6 +245,7 @@ window.createDemoApi = function (DEFAULTS) {
         d.qna = d.qna.filter(function (a) { return a.user_id !== id; });
         d.prayers = prayers().filter(function (a) { return a.user_id !== id; });
         ['routine_checks', 'qt_notes', 'qt_amens'].forEach(function (t) { routines()[t] = routines()[t].filter(function (a) { return a.user_id !== id; }); });
+        quizzes().quiz_results = quizzes().quiz_results.filter(function (a) { return a.user_id !== id; });
         d.removals = (d.removals || []).filter(function (r) { return r.user_id !== id; });
         persist();
       },
@@ -493,7 +512,33 @@ window.createDemoApi = function (DEFAULTS) {
         var ids = d.answers.filter(function (a) { return String(a.question_id) === String(id); }).map(function (a) { return a.id; });
         d.answers = d.answers.filter(function (a) { return String(a.question_id) !== String(id); });
         d.answer_likes = d.answer_likes.filter(function (l) { return ids.indexOf(l.answer_id) < 0; });
+        delete quizzes().quizzes[id]; d.quiz_results = d.quiz_results.filter(function (r) { return String(r.question_id) !== String(id); });
         persist();
+      }
+    },
+
+    quiz: {
+      get: async function (id) {
+        var d = quizzes(), items = d.quizzes[id], w = find('weekly_questions', id), open = !!w && U.isReleased(w), p = me(); if (!items || (!open && !isAdmin())) return delay(null);
+        if (!p || p.status !== 'active') return delay({ count: items.length });
+        var r = quizOf(id), mine = r.filter(function (x) { return x.user_id === p.id; })[0];
+        return delay(clone({ count: items.length, open: open, done: !!mine, people: r.length, picks: mine ? mine.picks : null, score: mine ? quizScore(items, mine.picks) : null,
+          items: items.map(function (x) { return mine ? x : { type: x.type, q: x.q, options: x.options }; }) }));
+      },
+      submit: async function (id, picks) {
+        var p = needMember(), d = quizzes(), items = d.quizzes[id], w = find('weekly_questions', id), gain = 0; if (!items || !w || !U.isReleased(w)) throw new Error('지금은 풀 수 없는 퀴즈예요.');
+        if (picks.length !== items.length) throw new Error('모든 문제에 답해 주세요.');
+        if (!quizOf(id).some(function (r) { return r.user_id === p.id; })) { d.quiz_results.push({ question_id: +id, user_id: p.id, picks: picks.slice() }); gain = quizScore(items, picks); wallet(p.id).points += gain; persist(); }
+        return Object.assign(await api.quiz.get(id), { gained: gain });
+      },
+      edit: async function (id) {
+        needAdmin(); var items = quizzes().quizzes[id] || [], r = quizOf(id);
+        return delay(clone({ items: items, people: r.length, solved: quizzes().quiz_results.some(function (x) { return String(x.question_id) === String(id); }), right: items.map(function (x, i) { return r.filter(function (y) { return y.picks[i] === x.answer; }).length; }) }));
+      },
+      save: async function (id, items) {
+        needAdmin(); var d = quizzes(), old = d.quizzes[id], shape = function (l) { return JSON.stringify(l.map(function (x) { return [x.type, x.options.length]; })); };
+        if (old && d.quiz_results.some(function (x) { return String(x.question_id) === String(id); }) && shape(old) !== shape(items)) throw new Error('이미 푼 사람이 있어서 문제 수와 보기 수는 바꿀 수 없어요.');
+        if (items.length) d.quizzes[id] = clone(items); else delete d.quizzes[id]; persist();
       }
     },
 

@@ -692,6 +692,52 @@ body.admin-nav-open .admin-dim { opacity: 1; pointer-events: auto; }
 .pm-pray.on .ic { opacity: 1; }
 .pm-answer.on { background: #B34E2E; border-color: #B34E2E; color: #F8F5EF; }
 span.pm-answer { cursor: default; }
+/* ---------- 설교 퀴즈 ---------- */
+.qz { margin-top: 12px; padding: 16px 18px; }
+.qz-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.qz-head h3 { font-size: 1.05rem; font-weight: 700; outline: none; }
+.qz > p { margin: 8px 0 0; }
+.qz-list { list-style: none; margin: 14px 0 16px; padding: 0; display: grid; gap: 22px; }
+.qz fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.qz legend, .qz-q { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 10px; padding: 0; font-weight: 600; line-height: 1.6; overflow-wrap: anywhere; }
+.qz legend i, .qz-q > i { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--ink); color: var(--paper); font-style: normal; font-size: .8rem; }
+.qz-q > i .ic { width: 15px; height: 15px; stroke-width: 2.4; }
+.qz-q > i.ok { background: #4F6B45; }
+.qz-q > i.no { background: var(--danger); }
+.qz-opts { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.qz-opts.ox { grid-template-columns: 1fr 1fr; }
+.qz-opts label { position: relative; cursor: pointer; }
+.qz-opts input { position: absolute; opacity: 0; pointer-events: none; }
+.qz-opts label span, .qz-opts li { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 46px; padding: 10px 14px; border: 1px solid var(--line-2); border-radius: 10px; background: rgba(255, 255, 255, .5); line-height: 1.5; overflow-wrap: anywhere; }
+.qz-opts.ox label span { justify-content: center; font-size: 1.2rem; font-weight: 700; }
+.qz-opts input:checked + span { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.qz-opts input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: 2px; }
+.qz.sent .qz-opts { pointer-events: none; opacity: .7; }
+.qz-opts li span { min-width: 0; }
+.qz-opts li small { flex: none; font-size: .76rem; font-weight: 600; }
+.qz-opts li.ok { background: #4F6B45; border-color: #4F6B45; color: #F8F5EF; }
+.qz-opts li.no { border-color: var(--danger); color: var(--danger); }
+.qz .qz-tip { text-align: center; }
+.qz .qz-score { font-size: 1.02rem; }
+.qz-note { margin: 8px 0 0; padding: 10px 14px; border-radius: 10px; background: var(--bg-2); font-size: .9rem; line-height: 1.7; overflow-wrap: anywhere; }
+#qe-quiz { display: grid; gap: 12px; min-width: 0; }
+#qe-quiz .callout { margin: 0; }
+#qe-quiz .callout ul { margin: 6px 0 0; padding-left: 18px; }
+.qz-edit { display: grid; gap: 8px; min-width: 0; padding: 14px; border: 1px solid var(--line-2); border-radius: var(--radius); background: rgba(255, 255, 255, .35); }
+.qz-edit p { margin: 0; }
+.qz-edit-head { display: flex; align-items: center; gap: 10px; }
+.qz-edit-head .qn { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--ink); color: var(--paper); font-size: .82rem; font-weight: 700; }
+.qz-edit-head > :last-child:not(.seg) { margin-left: auto; }
+.qz-edit-opts { display: grid; gap: 6px; }
+.qz-edit-opts.ox { display: flex; gap: 20px; }
+.qz-edit-opts > div { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.qz-edit-opts label { position: relative; flex: none; display: flex; align-items: center; gap: 4px; min-height: 40px; cursor: pointer; }
+.qz-edit-opts label input { position: absolute; opacity: 0; pointer-events: none; }
+.qz-edit-opts label span { width: 22px; height: 22px; margin: 0 7px; border: 2px solid var(--line-2); border-radius: 50%; background: var(--paper-2); }
+.qz-edit-opts label input:checked + span { border: 7px solid #4F6B45; }
+.qz-edit-opts label input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: 2px; }
+.qz-edit-opts > div > input { flex: 1; min-width: 0; }
+.qz-edit-tools { display: flex; flex-wrap: wrap; gap: 8px; }
 /* ---------- 매일 루틴 ---------- */
 .rt { padding: 16px; }
 .rt-home { margin-bottom: 12px; }

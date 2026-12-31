@@ -201,7 +201,7 @@
       });
     };
     ctx.el.querySelector('[data-withdraw]').onclick = async function () {
-      if (!(await U.confirm('정말 탈퇴할까요?\n작성한 나눔·질문은 "탈퇴한 회원"으로 남거나 관리자가 정리하고, 내 기도제목과 큐티, 루틴 기록은 지워집니다.', '탈퇴하기', true))) return;
+      if (!(await U.confirm('정말 탈퇴할까요?\n작성한 나눔·질문은 "탈퇴한 회원"으로 남거나 관리자가 정리하고, 내 기도제목과 큐티, 루틴·퀴즈 기록은 지워집니다.', '탈퇴하기', true))) return;
       try { await App.api.profiles.withdraw(); if (window.Scores) Scores.clearCache(); App.session = null; U.toast('탈퇴 처리됐어요. 함께해 주셔서 감사했어요.'); App.go('/'); }
       catch (err) { U.toast(U.errMsg(err), 'error'); }
     };
@@ -238,7 +238,7 @@
   function sec(title, html, cls) { return '<section class="sheet-sec' + (cls ? ' ' + cls : '') + '"><h3>' + title + '</h3>' + html + '</section>'; }
 
   async function renderWeek(ctx, q, all, pray) {
-    var answers = await App.api.answers.listByQuestion(q.id);
+    var both = await Promise.all([App.api.answers.listByQuestion(q.id), Quiz.load(q.id)]), answers = both[0];
     if (!ctx.alive()) return;
     var isCurrent = all[0] && all[0].id === q.id;
     var past = all.filter(function (x) { return x.id !== q.id; });
@@ -299,12 +299,14 @@
           (/^https?:/i.test(q.attachment_url || '') ? '<a class="sheet-file" href="' + esc(q.attachment_url) + '" target="_blank" rel="noopener">' + icon('external') + '<span><b>나눔지 원본</b><small>' + esc(q.attachment_name || (/^https?:\/\/([^/]+\.)?notion\.(site|so|com)\//i.test(q.attachment_url) ? '노션에서 보기' : '링크 열기')) + '</small></span></a>' : '') +
           '<div class="sheet-tools"><button class="btn btn-sm btn-ghost" data-print>' + icon('download') + '인쇄 · PDF 저장</button><button class="btn btn-sm btn-ghost" data-share-sheet>' + icon('send') + '공유</button></div>' +
         '</article>' +
+        '<div data-quiz></div>' +
         answerArea +
         (past.length ? '<h3 class="sub-title">지난 나눔지</h3><div class="list-card">' + past.map(function (x) {
           return '<a class="list-row" href="#/q/week/' + x.id + '"><span class="lr-date">' + esc(U.fmtDate(x.week_of).slice(5)) + '</span><span class="lr-body"><span class="lr-title">' + esc(x.title) + '</span>' + (x.scripture ? '<span class="lr-sub">' + esc(x.scripture) + '</span>' : '') + '</span>' + icon('chevron-right', 'lr-arrow') + '</a>';
         }).join('') + '</div>' : '') +
       '</section>';
 
+    Quiz.mount(ctx.el.querySelector('[data-quiz]'), q.id, both[1], ctx.alive);
     var img = ctx.el.querySelector('.wq-img'); if (img) img.onclick = function () { U.lightbox([q.image_url], 0); };
     ctx.el.querySelector('[data-print]').onclick = function () { window.print(); };
     ctx.el.querySelector('[data-share-sheet]').onclick = function () {

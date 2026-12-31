@@ -108,7 +108,8 @@
     var d = JSON.parse(JSON.stringify(q));
     d.questions = (d.questions || []).slice();
     var rel = mode === 'template' ? { mode: tpl.release || 'sunday', time: tpl.release_time || '14:00' } : releaseModeOf(d);
-    var answers = mode === 'edit' ? (await App.api.answers.listByQuestion(d.id)) || [] : [];
+    var got = mode === 'edit' ? await Promise.all([App.api.answers.listByQuestion(d.id), App.api.quiz.edit(d.id)]) : [], answers = got[0] || [];
+    var quiz = got[1] || { items: [], people: 0, solved: false, right: [] }, quizWas = JSON.stringify(Quiz.clean(quiz).items);
     if (!ctx.alive()) return;
     var isTpl = mode === 'template';
 
@@ -155,6 +156,7 @@
           '<div class="field"><span>나눔 질문</span><div id="qrows">' + qRows() + '</div><button type="button" class="btn btn-sm btn-ghost" data-qadd>' + icon('plus') + '질문 추가</button></div>' +
           '<label class="field"><span>적용 · 결단</span><textarea rows="2" data-f="application">' + esc(d.application || '') + '</textarea></label>' +
           '<label class="field"><span>함께 기도</span><textarea rows="2" data-f="prayer">' + esc(d.prayer || '') + '</textarea></label>' +
+          (isTpl ? '' : '<div class="field"><span>설교 퀴즈 <small class="muted">(선택, 3~5문제)</small></span><div id="qe-quiz"></div></div>') +
           (isTpl ? '' :
             '<div class="grid2"><div class="field"><span>대표 이미지</span><div class="img-field" id="qe-img"></div></div>' +
             '<div class="field"><span>나눔지 원본 <small class="muted">(노션 링크)</small></span><input data-f="attachment_url" value="' + esc(d.attachment_url || '') + '" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="나눔지 노션 링크" placeholder="노션 링크를 붙여 넣으세요">' +
@@ -195,6 +197,7 @@
       var imgEl = ctx.el.querySelector('#qe-img');
       if (imgEl) (function drawImg() { imageField(imgEl, d.image_url || '', function (v) { d.image_url = v; drawImg(); }, 'questions'); })();
       linkField();
+      if (!isTpl) Quiz.editor(ctx.el.querySelector('#qe-quiz'), quiz, function () { collect(); return d; });
       f.querySelector('[data-qadd]').onclick = function () { collect(); d.questions.push(''); draw(); var t = U.$$('[data-qi]', ctx.el).pop(); if (t) t.focus(); };
       U.$$('[data-qrm]', f).forEach(function (b) { b.onclick = function () { collect(); d.questions.splice(+b.dataset.qrm, 1); draw(); }; });
       U.$$('[data-qmv]', f).forEach(function (b) { b.onclick = function () { collect(); var p = b.dataset.qmv.split('|'), i = +p[0], j = i + (+p[1]); var t = d.questions[i]; d.questions[i] = d.questions[j]; d.questions[j] = t; draw(); }; });
@@ -223,7 +226,7 @@
         rel = { mode: t.release, time: t.release_time }; draw();
       };
       if ((x = f.querySelector('[data-del]'))) x.onclick = guard(async function () {
-        if (!(await U.confirm('이 나눔지와 모든 나눔(' + answers.length + '개)을 삭제할까요?', '삭제', true))) return;
+        if (!(await U.confirm('이 나눔지와 모든 나눔(' + answers.length + '개)' + (quiz.items.length ? ', 퀴즈 기록' : '') + '을 삭제할까요?', '삭제', true))) return;
         await App.api.questions.remove(d.id); U.toast('삭제했어요.'); App.go('/admin/questions', true);
       });
       f.onsubmit = guard(async function (e) {
@@ -237,6 +240,7 @@
         if (!d.week_of) return U.toast('주일 날짜를 입력해 주세요.', 'error');
         var link = sheetLink(d.attachment_url);
         if (link === null) { ctx.el.querySelector('[data-f=attachment_url]').focus(); return U.toast('나눔지 노션 링크를 확인해 주세요. https:// 로 시작하는 주소여야 해요.', 'error'); }
+        var qz = Quiz.clean(quiz); if (qz.error) { ctx.el.querySelector('#qe-quiz').scrollIntoView({ block: 'start', behavior: 'smooth' }); return U.toast(qz.error, 'error'); }
         var publish_at = rel.mode === 'week' ? null : rel.mode === 'sunday' ? sundayAt(d.week_of, rel.time) : U.fromLocalInput(rel.custom);
         if (rel.mode === 'custom' && !publish_at) return U.toast('공개 시각을 입력해 주세요.', 'error');
         var saved = await App.api.questions.save({
@@ -244,6 +248,10 @@
           body: d.body, questions: qsClean, application: d.application, prayer: d.prayer, image_url: d.image_url || '', attachment_url: link, attachment_name: link && link === q.attachment_url ? q.attachment_name || '' : '', // 링크를 바꾸면 예전 이름은 지움
           publish_at: publish_at, published: !!d.published, allow_anonymous: !!d.allow_anonymous, closed: !!d.closed
         });
+        d.id = saved.id; // 퀴즈 저장이 실패해 다시 눌러도 나눔지가 두 개 생기지 않게
+        if (JSON.stringify(qz.items) !== quizWas) {
+          try { await App.api.quiz.save(saved.id, qz.items); } catch (err) { return U.toast('나눔지는 저장했지만 퀴즈는 저장하지 못했어요. ' + U.errMsg(err), 'error'); }
+        }
         var at = U.releaseAt(saved);
         U.toast(saved.published && at && at.getTime() > Date.now() ? '저장했어요. ' + U.fmtWhen(at) + '에 자동 공개돼요.' : '저장했어요.');
         App.go('/admin/questions/' + saved.id, true);
@@ -616,7 +624,7 @@
       U.$$('[data-mlog]', ctx.el).forEach(function (b) { b.onclick = guard(async function () { await record(find(b.dataset.mlog)); }); });
       U.$$('[data-mdel]', ctx.el).forEach(function (b) {
         b.onclick = guard(async function () {
-          if (!(await U.confirm((find(b.dataset.mdel).status === 'blocked' ? '이 회원과 숨겨진 글(나눔·질문·큐티·일정, 대신 적은 것까지 모든 기도제목), 루틴 기록, 내보낸 기록을 모두 삭제할까요? 되돌릴 수 없어요.' : '이 회원과 작성한 나눔·질문·기도제목·큐티, 루틴 기록을 모두 삭제할까요?') + '\n(Supabase 로그인 계정 자체는 대시보드 Authentication 메뉴에서 삭제하세요)', '삭제', true))) return;
+          if (!(await U.confirm((find(b.dataset.mdel).status === 'blocked' ? '이 회원과 숨겨진 글(나눔·질문·큐티·일정, 대신 적은 것까지 모든 기도제목), 루틴·퀴즈 기록, 내보낸 기록을 모두 삭제할까요? 되돌릴 수 없어요.' : '이 회원과 작성한 나눔·질문·기도제목·큐티, 루틴·퀴즈 기록을 모두 삭제할까요?') + '\n(Supabase 로그인 계정 자체는 대시보드 Authentication 메뉴에서 삭제하세요)', '삭제', true))) return;
           await App.api.profiles.remove(b.dataset.mdel); list = list.filter(function (m) { return m.id !== b.dataset.mdel; }); draw(); U.toast('삭제했어요.');
         });
       });

@@ -128,12 +128,12 @@ window.createSupabaseApi = function (DEFAULTS, cfg) {
         ok(await sb.from('prayers').delete().eq('user_id', state.user.id)); // 기도제목은 남기지 않음
         ok(await sb.from('prayer_reminders').delete().eq('user_id', state.user.id));
         ok(await sb.from('game_scores').delete().eq('user_id', state.user.id));
-        ok(await sb.from('game_wallets').delete().eq('user_id', state.user.id));
         ok(await sb.from('prayer_checks').delete().eq('user_id', state.user.id));
         ok(await sb.from('bible_reads').delete().eq('user_id', state.user.id));
         ok(await sb.from('qt_amens').delete().eq('user_id', state.user.id));
         ok(await sb.from('qt_notes').delete().eq('user_id', state.user.id));
         ok(await sb.from('routine_checks').delete().eq('user_id', state.user.id));
+        // 퀴즈 기록과 게임 포인트는 상태가 탈퇴로 바뀔 때 DB 가 지움 (migrations/019)
         ok(await sb.from('profiles').update({ status: 'withdrawn', name: '탈퇴한 회원', phone: null, birthday: null }).eq('id', state.user.id));
         await api.auth.signOut();
       },
@@ -200,6 +200,17 @@ window.createSupabaseApi = function (DEFAULTS, cfg) {
     bible: {
       shelf: async function () { needMember(); return ok(await sb.rpc('bible_shelf')); },
       mark: async function (book, add, remove) { needMember(); return ok(await sb.rpc('bible_mark', { p_book: book, p_add: add, p_remove: remove })); }
+    },
+
+    // 설교 퀴즈: 정답은 답을 낸 뒤에만 내려옴 (migrations/019). 방문자는 문제 수만 받음
+    quiz: {
+      get: async function (id) { return ok(await sb.rpc('quiz_get', { p_question_id: id })); },
+      submit: async function (id, picks) { needMember(); return ok(await sb.rpc('quiz_submit', { p_question_id: id, p_picks: picks })); },
+      edit: async function (id) { // 관리자: 정답까지 있는 문제와 문제별 맞힌 사람 수
+        var r = await Promise.all([sb.from('quizzes').select('items').eq('question_id', id).maybeSingle(), sb.rpc('quiz_stats', { p_question_id: id })]), q = ok(r[0]), s = ok(r[1]);
+        return { items: q ? q.items : [], people: s.people, solved: s.solved, right: s.right };
+      },
+      save: async function (id, items) { ok(await sb.rpc('quiz_save', { p_question_id: id, p_items: items })); }
     },
 
     // 매일 루틴과 큐티: 자기 글만 직접 읽고 지움. 적는 것과 함께 나눈 글은 DB 함수로 (migrations/018)
