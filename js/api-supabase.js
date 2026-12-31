@@ -128,12 +128,12 @@ window.createSupabaseApi = function (DEFAULTS, cfg) {
         ok(await sb.from('prayers').delete().eq('user_id', state.user.id)); // 기도제목은 남기지 않음
         ok(await sb.from('prayer_reminders').delete().eq('user_id', state.user.id));
         ok(await sb.from('game_scores').delete().eq('user_id', state.user.id));
-        ok(await sb.rpc('quiz_forget')); // 퀴즈 기록과 게임 포인트는 함께 지움 (migrations/019)
         ok(await sb.from('prayer_checks').delete().eq('user_id', state.user.id));
         ok(await sb.from('bible_reads').delete().eq('user_id', state.user.id));
         ok(await sb.from('qt_amens').delete().eq('user_id', state.user.id));
         ok(await sb.from('qt_notes').delete().eq('user_id', state.user.id));
         ok(await sb.from('routine_checks').delete().eq('user_id', state.user.id));
+        // 퀴즈 기록과 게임 포인트는 상태가 탈퇴로 바뀔 때 DB 가 지움 (migrations/019)
         ok(await sb.from('profiles').update({ status: 'withdrawn', name: '탈퇴한 회원', phone: null, birthday: null }).eq('id', state.user.id));
         await api.auth.signOut();
       },

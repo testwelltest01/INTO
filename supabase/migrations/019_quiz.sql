@@ -19,7 +19,7 @@ create table if not exists public.quiz_results (                 -- 고른 답�
 );
 create index if not exists quiz_results_user on public.quiz_results (user_id);
 
--- 쓰는 것은 모두 아래 함수로만. 자기 결과를 바로 지울 수 있으면 다시 풀어 포인트를 또 받을 수 있어서 지우기도 막아 둠
+-- 쓰는 것은 모두 아래 함수로만. 자기 결과를 지울 수 있으면 다시 풀어 포인트를 또 받을 수 있어서 지우기도 막아 둠 (탈퇴하면 DB 가 지움)
 alter table public.quizzes enable row level security;
 alter table public.quiz_results enable row level security;
 revoke all on public.quizzes, public.quiz_results from anon, authenticated;
@@ -124,14 +124,19 @@ returns jsonb language sql stable security definer set search_path = public as $
       from public.quizzes q, jsonb_array_elements(q.items) with ordinality e(v, i) where q.question_id = p_question_id and public.is_admin()));
 $$;
 
--- 탈퇴할 때: 내 퀴즈 기록을 지움. 다시 풀어 포인트를 또 받지 못하게 게임 포인트도 함께 지움
-create or replace function public.quiz_forget()
-returns void language plpgsql security definer set search_path = public as $$
+-- 본인이 탈퇴하는 순간 퀴즈 기록과 게임 포인트를 함께 지움. 성도가 직접 부를 수 있으면 정답을 본 뒤 지우고 다시 풀 수 있어서 트리거로만 둠
+create or replace function private.quiz_on_withdraw()
+returns trigger language plpgsql security definer set search_path = public as $$
 begin
-  if private.is_removed(auth.uid()) then return; end if;   -- 내보낸 사람은 자기 기록도 지울 수 없음 (017)
-  delete from public.quiz_results where user_id = auth.uid();
-  delete from public.game_wallets where user_id = auth.uid();
+  if new.id = auth.uid() then
+    delete from public.quiz_results where user_id = new.id;
+    delete from public.game_wallets where user_id = new.id;
+  end if;
+  return null;
 end $$;
+drop trigger if exists profiles_quiz_withdraw on public.profiles;
+create trigger profiles_quiz_withdraw after update of status on public.profiles
+  for each row when (new.status = 'withdrawn' and old.status is distinct from new.status) execute function private.quiz_on_withdraw();
 
 revoke all on function private.quiz_score(jsonb, integer[]) from public, anon, authenticated;
 revoke all on function private.quiz_clean(jsonb) from public, anon, authenticated;
@@ -139,9 +144,8 @@ revoke all on function public.quiz_get(bigint) from public;
 revoke all on function public.quiz_submit(bigint, integer[]) from public, anon;
 revoke all on function public.quiz_save(bigint, jsonb) from public, anon;
 revoke all on function public.quiz_stats(bigint) from public, anon;
-revoke all on function public.quiz_forget() from public, anon;
+revoke all on function private.quiz_on_withdraw() from public, anon, authenticated;
 grant execute on function public.quiz_get(bigint) to anon, authenticated;   -- 방문자에게는 문제 수만
 grant execute on function public.quiz_submit(bigint, integer[]) to authenticated;
 grant execute on function public.quiz_save(bigint, jsonb) to authenticated;
 grant execute on function public.quiz_stats(bigint) to authenticated;
-grant execute on function public.quiz_forget() to authenticated;
