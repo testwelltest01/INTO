@@ -673,7 +673,7 @@
 
   /* ---------------- 사이트 콘텐츠 편집 ---------------- */
   var SCHEMA = {
-    home: { label: '홈', fields: [
+    home: { label: '방문자 홈', fields: [
       { k: 'heroLines', t: 'lines', label: '메인 문구 (한 줄씩)' },
       { k: 'sloganLines', t: 'lines', label: '영문 슬로건 (한 줄씩)' },
       { k: 'intro', t: 'textarea', label: '소개 문단' },
@@ -786,7 +786,7 @@
     ctx.el.innerHTML =
       '<div class="tabs-line">' + Object.keys(SCHEMA).map(function (k) { return '<a href="#/admin/content?k=' + k + '" class="' + (k === key ? 'on' : '') + '">' + SCHEMA[k].label + '</a>'; }).join('') + '</div>' +
       '<div class="content-editor"><div id="ce"></div>' +
-      '<div class="sticky-save"><button class="btn btn-ghost" data-reset>기본값으로</button><a class="btn btn-ghost" href="#' + ({ home: '/', about: '/about', worship: '/worship', community: '/community', foundation: '/foundation' }[key] || '/') + '" target="_blank">' + icon('external') + '미리보기</a><button class="btn btn-primary" data-save>' + icon('check') + '저장</button></div></div>';
+      '<div class="sticky-save"><button class="btn btn-ghost" data-reset>기본값으로</button><a class="btn btn-ghost" href="#' + ({ home: '/welcome', about: '/about', worship: '/worship', community: '/community', foundation: '/foundation' }[key] || '/') + '" target="_blank">' + icon('external') + '미리보기</a><button class="btn btn-primary" data-save>' + icon('check') + '저장</button></div></div>';
 
     var root = ctx.el.querySelector('#ce');
     function fieldHTML(f, path, val) {

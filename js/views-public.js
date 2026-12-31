@@ -7,34 +7,27 @@
   function C() { return App.content; }
   function ext(url) { return /^https?:\/\//.test(url || ''); }
 
-  /* ---------------- 홈 ---------------- */
-  App.route('/', async function (ctx) {
-    var h = C().home, w = C().worship, L = C().links;
-    var cur = null, notices = [];
+  /* ---------------- 홈 ----------------
+   *  성도(승인된 회원): 이번 주 나눔·기도·성경책장·달력·소식처럼 자주 쓰는 것만
+   *  방문자(로그인 전 · 승인 대기 중): 교회 소개와 예배 안내, 문의
+   *  방문자 홈은 #/welcome 으로 누구나 볼 수 있음 (성도가 소개를 다시 보거나 관리자가 고친 내용을 확인할 때) */
+  App.route('/', function (ctx) { return App.isMember() ? memberHome(ctx) : visitorHome(ctx); }, { title: '' });
+  App.route('/welcome', visitorHome, { title: '처음 오신 분께' });
+
+  async function homeData() {
     try {
       var r = await Promise.all([App.api.questions.current(), App.api.notices.list()]);
-      cur = r[0]; notices = r[1].slice(0, 3);
-    } catch (e) { console.warn(e); }
-    if (!ctx.alive()) return;
+      return { cur: r[0], notices: r[1].slice(0, 3) };
+    } catch (e) { console.warn(e); return { cur: null, notices: [] }; }
+  }
 
-    var ways = [
-      ['#/contact', '예배 문의 신청', 'mail'],
-      [L.giving, '온라인 헌금', 'gift'],
-      [L.table, 'INTO TABLE', 'table'],
-      [L.newsletter, 'INTO NEWS LETTER', 'letter']
-    ].filter(function (x) { return x[0]; });
-
+  async function memberHome(ctx) {
+    var d = await homeData(), cur = d.cur; if (!ctx.alive()) return;
+    var today = new Date().toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'long' });
     ctx.el.innerHTML =
       '<section class="container live-home top" data-live="top" hidden></section>' +
-      '<section class="hero container">' +
-        '<h1 class="hero-title">' + h.heroLines.map(esc).join('<br>') + '</h1>' +
-        '<div class="hero-slogan">' + h.sloganLines.map(function (s) { return '<p>' + esc(s) + '</p>'; }).join('') + '</div>' +
-        '<p class="hero-intro">' + text(h.intro) + '</p>' +
-      '</section>' +
-
-      '<section class="container live-home" data-live="rest" hidden></section>' +
-
-      '<section class="container home-cards">' +
+      '<section class="container home-hi"><p>' + esc(today) + '</p><h1>' + esc(App.profile().name || '성도') + ' 님, 반가워요</h1></section>' +
+      '<section class="container home-cards member">' +
         (cur ? '<a class="wq-card" href="#/q/week/' + cur.id + '">' +
             '<div class="wq-label">' + icon('book') + '이번 주 나눔 <span>· ' + esc(U.weekLabel(cur.week_of)) + '</span></div>' +
             '<div class="wq-title">' + esc(cur.title) + '</div>' +
@@ -42,15 +35,63 @@
             (cur.questions && cur.questions.length ? '<div class="wq-first">Q1. ' + esc(cur.questions[0]) + '</div>' : '') +
             '<div class="wq-cta">나눔 남기기 ' + icon('chevron-right') + '</div></a>'
           : '<a class="wq-card wq-empty" href="#/q"><div class="wq-label">' + icon('book') + '이번 주 나눔</div><div class="wq-title">곧 이번 주 나눔지가 올라와요</div><div class="wq-cta">지난 나눔 보기 ' + icon('chevron-right') + '</div></a>') +
-        (App.isMember() ? '<a class="team-mini" href="#/scores">' + icon('music') + '<span><b>찬양팀 콘티</b><small>이번 주 콘티·악보 보기</small></span>' + icon('chevron-right') + '</a>' : '') +
+        '<div class="home-duo">' +
+          '<a href="#/q?tab=prayer">' + icon('tree') + '<b>기도제목</b><small data-pray>함께 기도해요</small></a>' +
+          '<a href="#/tree/bible">' + icon('book') + '<b>성경책장</b><small data-bible>읽은 장을 표시해요</small></a>' +
+        '</div>' +
+        '<a class="team-mini" href="#/scores">' + icon('music') + '<span><b>찬양팀 콘티</b><small>이번 주 콘티·악보 보기</small></span>' + icon('chevron-right') + '</a>' +
+      '</section>' +
+      Calendar.homeHTML() +
+      '<section class="container live-home" data-live="rest" hidden></section>' +
+      newsHTML(d.notices) +
+      waysHTML([['#/worship', '주일 예배 안내', 'calendar']], '바로가기') +
+      installHTML();
+    Live.paint(); Calendar.mountHome(ctx.el, ctx.alive); bindInstall(ctx.el);
+
+    // 숫자는 화면을 먼저 보여 준 뒤에 채움. 못 불러와도 위의 기본 글이 남음
+    var week = U.lastSunday(), put = function (k, t) { var e = ctx.alive() && ctx.el.querySelector(k); if (e) e.textContent = t; };
+    Promise.all([App.api.prayers.list(week), App.api.prayers.marks([week])]).then(function (r) {
+      var n = r[0].length, me = r[1].filter(function (m) { return m.me; }).length;
+      put('[data-pray]', !n ? '첫 기도제목을 나눠 주세요' : me >= n ? n + '개 모두 기도했어요' : me ? n + '개 중 ' + me + '개 기도했어요' : n + '개가 올라왔어요');
+    }).catch(function (e) { console.warn(e); });
+    App.api.bible.shelf().then(function (s) {
+      var n = Object.keys(s.mine || {}).reduce(function (t, k) { return t + s.mine[k].length; }, 0);
+      if (n) put('[data-bible]', '지금까지 ' + n + '장 읽었어요');
+    }).catch(function (e) { console.warn(e); });
+    // 지금 열려 있는 나눔 조 나누기가 있으면 맨 위에 알림
+    if (App.api.mix) App.api.mix.listOpen().then(function (rs) {
+      rs = rs.filter(function (r) { return r.status !== 'closed'; });
+      var box = ctx.alive() && ctx.el.querySelector('.home-cards'); if (!rs.length || !box) return;
+      var r = rs[0], a = document.createElement('a');
+      a.className = 'mix-banner'; a.href = '#/mix/' + r.code + '?j=1';
+      a.innerHTML = '<span class="mix-banner-i">' + icon('users') + '</span><span class="mix-banner-t"><b>' + esc(r.title) + ' 조 나누기</b><small>' + (r.status === 'done' ? '조가 나뉘었어요 · 내 조 확인하기' : '지금 참가 받는 중 · 코드 ' + r.code) + '</small></span>' + icon('chevron-right');
+      box.insertBefore(a, box.firstChild);
+    }).catch(function () { });
+  }
+
+  async function visitorHome(ctx) {
+    var h = C().home, w = C().worship, d = await homeData(), cur = d.cur;
+    if (!ctx.alive()) return;
+    var me = App.profile();
+
+    ctx.el.innerHTML =
+      '<section class="container live-home top" data-live="top" hidden></section>' +
+      (me && me.status === 'pending' ? '<section class="container">' + App.pendingNotice() + '</section>' : '') +
+      '<section class="hero container">' +
+        '<h1 class="hero-title">' + h.heroLines.map(esc).join('<br>') + '</h1>' +
+        '<div class="hero-slogan">' + h.sloganLines.map(function (s) { return '<p>' + esc(s) + '</p>'; }).join('') + '</div>' +
+        '<p class="hero-intro">' + text(h.intro) + '</p>' +
+        '<div class="hero-cta"><a class="btn btn-primary" href="#/worship">' + icon('calendar') + '예배 안내</a><a class="btn btn-ghost" href="#/contact">' + icon('mail') + '문의하기</a></div>' +
+      '</section>' +
+
+      '<section class="container home-visit">' +
         '<a class="worship-mini" href="#/worship">' +
           '<div class="wm-head">' + icon('calendar') + '주일 예배</div>' +
           w.times.map(function (t) { return '<div class="wm-row"><b>' + esc(t.time) + '</b><span>' + esc(t.name) + '</span></div>'; }).join('') +
           '<div class="wm-place">' + icon('map') + esc(w.placeName) + '</div>' +
         '</a>' +
       '</section>' +
-
-      Calendar.homeHTML() +
+      '<section class="container live-home" data-live="rest" hidden></section>' +
 
       (h.heroImage ? '<section class="container"><div class="hero-graphic"><img src="' + esc(h.heroImage) + '" alt="INTO CHURCH" loading="lazy"></div></section>' : '') +
 
@@ -72,20 +113,16 @@
         h.slides.map(function (s, i) { return '<div class="slide"><img src="' + esc(s) + '" alt="" loading="' + (i < 2 ? 'eager' : 'lazy') + '" data-i="' + i + '"></div>'; }).join('') +
         '</div><div class="dots" id="dots">' + h.slides.map(function (_, i) { return '<button aria-label="' + (i + 1) + '번 사진" data-dot="' + i + '"></button>'; }).join('') + '</div></section>' : '') +
 
-      '<section class="container ways">' +
-        '<h2 class="section-title">' + esc(h.waysTitle) + '</h2>' +
-        '<div class="ways-grid">' + ways.map(function (x) {
-          return '<a class="way-btn" href="' + esc(x[0]) + '"' + (ext(x[0]) ? ' target="_blank" rel="noopener"' : '') + '>' + icon(x[2]) + '<span>' + esc(x[1]) + '</span></a>';
-        }).join('') + '</div>' +
-      '</section>' +
+      waysHTML([['#/contact', '예배 문의 신청', 'mail']], h.waysTitle) +
 
-      (notices.length ? '<section class="container home-news"><div class="section-row"><h2 class="section-title sm">교회 소식</h2><a href="#/news" class="more">전체 보기 ' + icon('chevron-right') + '</a></div>' +
-        '<div class="list-card">' + notices.map(noticeRow).join('') + '</div></section>' : '') +
+      (cur ? '<section class="container home-news"><div class="section-row"><h2 class="section-title sm">이번 주 말씀</h2><a href="#/q" class="more">지난 말씀 ' + icon('chevron-right') + '</a></div>' +
+        '<div class="list-card"><a class="list-row" href="#/q/week/' + cur.id + '"><span class="lr-icon">' + icon('book') + '</span><span class="lr-body"><span class="lr-title">' + esc(cur.title) + '</span><span class="lr-sub">' + esc([cur.scripture, cur.preacher].filter(Boolean).join(' · ') || U.weekLabel(cur.week_of)) + '</span></span>' + icon('chevron-right', 'lr-arrow') + '</a></div></section>' : '') +
+      newsHTML(d.notices) +
 
-      (App.canInstall() ? '<section class="container"><button class="install-card" data-install>' + U.markSVG() + '<div><b>홈 화면에 인투처치 앱 추가하기</b><span>앱처럼 바로 열고, 이번 주 나눔을 놓치지 마세요</span></div>' + icon('chevron-right') + '</button></section>'
-        : (window.Install && !Install.env.mobile && !Install.standalone() ? '<section class="container"><div class="install-card pc"><div class="is-qr" data-home-qr></div><div><b>휴대폰에 인투처치 앱 설치하기</b><span>휴대폰 카메라로 QR 코드를 찍으면 설치 안내가 열려요</span><a class="more" href="#/install">설치 안내 보기 ' + icon('chevron-right') + '</a></div></div></section>' : ''));
+      (me ? '' : '<section class="container"><div class="card home-join"><div><b>인투처치 성도이신가요?</b><p class="muted small">로그인하면 나눔·기도나무·성경책장·달력을 함께 쓸 수 있어요.</p></div><div class="row-gap"><a class="btn btn-primary" href="#/login?next=/">로그인</a><a class="btn btn-ghost" href="#/signup?next=/">회원가입</a></div></div></section>') +
+      installHTML();
 
-    Live.paint(); Calendar.mountHome(ctx.el, ctx.alive);
+    Live.paint(); bindInstall(ctx.el);
 
     // 슬라이드
     var sl = ctx.el.querySelector('#slides');
@@ -102,19 +139,28 @@
       // 사진을 누르면 갤러리로 넘어가서 그 사진을 크게 보여 줌
       sl.addEventListener('click', function (e) { var im = e.target.closest('img'); if (im) App.go('/gallery?photo=' + encodeURIComponent(h.slides[+im.dataset.i])); });
     }
-    var ib = ctx.el.querySelector('[data-install]'); if (ib) ib.onclick = App.install;
-    var hq = ctx.el.querySelector('[data-home-qr]');
+  }
+
+  /* 두 홈이 함께 쓰는 조각 */
+  function waysHTML(first, title) {
+    var L = C().links, ways = first.concat([[L.giving, '온라인 헌금', 'gift'], [L.table, 'INTO TABLE', 'table'], [L.newsletter, 'INTO NEWS LETTER', 'letter']]).filter(function (x) { return x[0]; });
+    return '<section class="container ways"><h2 class="section-title">' + esc(title) + '</h2><div class="ways-grid">' + ways.map(function (x) {
+      return '<a class="way-btn" href="' + esc(x[0]) + '"' + (ext(x[0]) ? ' target="_blank" rel="noopener"' : '') + '>' + icon(x[2]) + '<span>' + esc(x[1]) + '</span></a>';
+    }).join('') + '</div></section>';
+  }
+  function newsHTML(notices) {
+    return notices.length ? '<section class="container home-news"><div class="section-row"><h2 class="section-title sm">교회 소식</h2><a href="#/news" class="more">전체 보기 ' + icon('chevron-right') + '</a></div>' +
+      '<div class="list-card">' + notices.map(noticeRow).join('') + '</div></section>' : '';
+  }
+  function installHTML() {
+    return App.canInstall() ? '<section class="container"><button class="install-card" data-install>' + U.markSVG() + '<div><b>홈 화면에 인투처치 앱 추가하기</b><span>앱처럼 바로 열고, 이번 주 나눔을 놓치지 마세요</span></div>' + icon('chevron-right') + '</button></section>'
+      : (window.Install && !Install.env.mobile && !Install.standalone() ? '<section class="container"><div class="install-card pc"><div class="is-qr" data-home-qr></div><div><b>휴대폰에 인투처치 앱 설치하기</b><span>휴대폰 카메라로 QR 코드를 찍으면 설치 안내가 열려요</span><a class="more" href="#/install">설치 안내 보기 ' + icon('chevron-right') + '</a></div></div></section>' : '');
+  }
+  function bindInstall(el) {
+    var ib = el.querySelector('[data-install]'); if (ib) ib.onclick = App.install;
+    var hq = el.querySelector('[data-home-qr]');
     if (hq) Install.qrSVG(Install.installURL()).then(function (svg) { hq.innerHTML = svg; }).catch(function () { });
-    // 지금 열려 있는 나눔 조 나누기가 있으면 맨 위에 알림
-    if (App.isMember() && App.api.mix) App.api.mix.listOpen().then(function (rs) {
-      rs = rs.filter(function (r) { return r.status !== 'closed'; });
-      var box = ctx.alive() && ctx.el.querySelector('.home-cards'); if (!rs.length || !box) return;
-      var r = rs[0], a = document.createElement('a');
-      a.className = 'mix-banner'; a.href = '#/mix/' + r.code + '?j=1';
-      a.innerHTML = '<span class="mix-banner-i">' + icon('users') + '</span><span class="mix-banner-t"><b>' + esc(r.title) + ' 조 나누기</b><small>' + (r.status === 'done' ? '조가 나뉘었어요 · 내 조 확인하기' : '지금 참가 받는 중 · 코드 ' + r.code) + '</small></span>' + icon('chevron-right');
-      box.insertBefore(a, box.firstChild);
-    }).catch(function () { });
-  }, { title: '' });
+  }
 
   function noticeRow(n) {
     return '<a class="list-row" href="#/news/' + n.id + '">' +
