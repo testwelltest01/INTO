@@ -133,7 +133,7 @@
     var r = await Promise.all([App.api.answers.listMine(), App.api.qna.listMine()]);
     if (!ctx.alive()) return;
     var answers = r[0], qnas = r[1];
-    var statusChip = { active: '', pending: '<span class="chip chip-warn">승인 대기</span>', blocked: '<span class="chip chip-danger">이용 제한</span>' }[p.status] || '';
+    var statusChip = { active: '', pending: '<span class="chip chip-warn">승인 대기</span>' }[p.status] || '';
     ctx.el.innerHTML =
       '<section class="container narrow me">' +
         '<div class="me-card">' +
