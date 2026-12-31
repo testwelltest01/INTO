@@ -21,7 +21,10 @@ grant select on public.member_removals to authenticated;         -- 적는 것�
 drop policy if exists "removals: admin read" on public.member_removals;
 create policy "removals: admin read" on public.member_removals for select using (public.is_admin());
 
-create or replace function public.is_removed(uid uuid)
+-- 내보낸 사람인지: 아래 정책과 함수만 씀. public 에 두면 앱 밖에서 누구나 불러 볼 수 있어서(rpc) 공개되지 않는 private 에 둠
+create schema if not exists private;
+grant usage on schema private to anon, authenticated, service_role;
+create or replace function private.is_removed(uid uuid)
 returns boolean language sql stable security definer set search_path = public as $$
   select exists (select 1 from public.profiles where id = uid and status = 'blocked');
 $$;
@@ -65,7 +68,7 @@ returns table (kind text, body text, created_at timestamptz) language sql stable
     union all select '기도제목', r.body, r.created_at from public.prayers r where r.user_id = p_user or r.created_by = p_user
     union all select '일정', e.title || coalesce(E'\n' || e.memo, ''), e.created_at from public.events e where e.created_by = p_user
   ) t (kind, body, created_at)
-  where public.is_admin() and public.is_removed(p_user) order by t.created_at desc;
+  where public.is_admin() and private.is_removed(p_user) order by t.created_at desc;
 $$;
 
 revoke all on function public.member_remove(uuid, text) from public, anon;
@@ -113,23 +116,23 @@ create trigger profiles_clean_removed before delete on public.profiles
 -- 내보낸 사람의 글 숨기기: 기존 정책에 더해지는 제한(restrictive)이라 관리자를 포함해 모두에게 적용됨
 drop policy if exists "answers: hide removed" on public.answers;
 create policy "answers: hide removed" on public.answers as restrictive for all
-  using (not public.is_removed(user_id)) with check (not public.is_removed(user_id));
+  using (not private.is_removed(user_id)) with check (not private.is_removed(user_id));
 drop policy if exists "qna: hide removed" on public.qna;
 create policy "qna: hide removed" on public.qna as restrictive for all
-  using (not public.is_removed(user_id)) with check (not public.is_removed(user_id));
+  using (not private.is_removed(user_id)) with check (not private.is_removed(user_id));
 drop policy if exists "prayers: hide removed" on public.prayers;
 create policy "prayers: hide removed" on public.prayers as restrictive for all
-  using (not public.is_removed(user_id) and not public.is_removed(created_by))
-  with check (not public.is_removed(user_id) and not public.is_removed(created_by));
+  using (not private.is_removed(user_id) and not private.is_removed(created_by))
+  with check (not private.is_removed(user_id) and not private.is_removed(created_by));
 drop policy if exists "events: hide removed" on public.events;
 create policy "events: hide removed" on public.events as restrictive for all
-  using (not public.is_removed(created_by)) with check (not public.is_removed(created_by));
+  using (not private.is_removed(created_by)) with check (not private.is_removed(created_by));
 
 -- 기도·응답 표시와 달력은 정책을 거치지 않는 함수라서 따로 뺌 (012, 013 의 함수에 is_removed 조건만 더함)
 create or replace function public.prayer_marks(p_weeks date[] default null)
 returns jsonb language sql stable security definer set search_path = public as $$
   select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'names', c.names, 'me', c.me, 'answered_at', a.created_at,
-    'answered_name', case when a.prayer_id is not null and not public.is_removed(a.user_id) then public.profile_name(a.user_id) end,
+    'answered_name', case when a.prayer_id is not null and not private.is_removed(a.user_id) then public.profile_name(a.user_id) end,
     'can_undo', a.prayer_id is not null and (public.is_admin() or auth.uid() in (a.user_id, p.user_id, p.created_by)) is true)), '[]'::jsonb)
   from public.prayers p
   left join public.prayer_answers a on a.prayer_id = p.id
@@ -137,7 +140,7 @@ returns jsonb language sql stable security definer set search_path = public as $
     select coalesce(jsonb_agg(m.name order by k.created_at), '[]'::jsonb) as names, coalesce(bool_or(k.user_id = auth.uid()), false) as me
     from public.prayer_checks k join public.profiles m on m.id = k.user_id and m.status = 'active' where k.prayer_id = p.id
   ) c
-  where public.is_member() and not public.is_removed(p.user_id) and not public.is_removed(p.created_by) and (p_weeks is null or p.week_of = any (p_weeks)) and (a.prayer_id is not null or c.names <> '[]'::jsonb);
+  where public.is_member() and not private.is_removed(p.user_id) and not private.is_removed(p.created_by) and (p_weeks is null or p.week_of = any (p_weeks)) and (a.prayer_id is not null or c.names <> '[]'::jsonb);
 $$;
 
 create or replace function public.calendar(p_from date, p_to date)
@@ -148,7 +151,7 @@ returns jsonb language sql stable security definer set search_path = public as $
         'start_time', to_char(e.start_time, 'HH24:MI'), 'end_time', to_char(e.end_time, 'HH24:MI'), 'place', e.place, 'memo', e.memo,
         'repeats', e.repeats, 'repeat_until', e.repeat_until, 'author', public.profile_name(e.created_by),
         'can_edit', (public.is_admin() or e.created_by = auth.uid()) is true) order by e.starts_on, e.start_time nulls first, e.id), '[]'::jsonb)
-      from public.events e where public.is_member() and not public.is_removed(e.created_by) and e.starts_on <= p_to
+      from public.events e where public.is_member() and not private.is_removed(e.created_by) and e.starts_on <= p_to
         and case when e.repeats is null then e.ends_on >= p_from else e.repeat_until is null or e.repeat_until + (e.ends_on - e.starts_on) >= p_from end),
     'birthdays', (select coalesce(jsonb_agg(jsonb_build_object('name', p.name, 'birthday', p.birthday, 'mine', p.id = auth.uid()) order by p.birthday, p.name), '[]'::jsonb)
       from public.profiles p where public.is_member() and p.status = 'active' and p.birthday_open and p.birthday is not null));
