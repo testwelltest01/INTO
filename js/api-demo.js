@@ -118,6 +118,22 @@ window.createDemoApi = function (DEFAULTS) {
     persist(); return d.events;
   }
 
+  // 매일 루틴 예시: 지난 며칠의 체크와 함께 나눈 큐티
+  function dayAgo(n) { var t = new Date(); return U.ymd(new Date(t.getFullYear(), t.getMonth(), t.getDate() - n)); }
+  function routines() {
+    var d = load(); if (d.routine_checks) return d;
+    var c = d.routine_checks = [], at = function (n) { return new Date(Date.now() - n * 36e5).toISOString(); };
+    [['u-member', 1, 'bible pray qt'], ['u-member', 2, 'pray'], ['u-member', 3, 'bible qt'], ['u-member', 5, 'pray'], ['u-2', 0, 'bible pray qt'], ['u-2', 1, 'qt'], ['u-admin', 0, 'pray qt'], ['u-admin', 1, 'bible']].forEach(function (x) { x[2].split(' ').forEach(function (k) { c.push({ user_id: x[0], day: dayAgo(x[1]), kind: k }); }); });
+    d.qt_notes = [
+      { id: 1, user_id: 'u-member', day: dayAgo(3), passage: '마태복음 11:28-30', body: '쉬라고 부르시는 말씀이 오늘따라 크게 들렸다. 혼자 다 해내려던 마음을 내려놓는다.', shared_at: null },
+      { id: 2, user_id: 'u-admin', day: dayAgo(1), passage: '시편 1편', body: '복 있는 사람은 시냇가에 심은 나무 같다고 합니다. 빨리 자라는 것보다 어디에 뿌리내렸는지가 먼저라는 걸 배웁니다.', shared_at: at(20) },
+      { id: 3, user_id: 'u-2', day: dayAgo(0), passage: '빌립보서 4:6-7', body: '아무것도 염려하지 말라는 말씀 앞에서, 염려 대신 감사한 일 세 가지를 적어 봤어요.', shared_at: at(1) }
+    ];
+    d.qt_amens = [{ note_id: 2, user_id: 'u-2' }]; d.seq.qt_notes = 4;
+    persist(); return d;
+  }
+  function openNote(id) { var n = routines().qt_notes.filter(function (x) { return x.id === id && x.shared_at && (find('profiles', x.user_id) || {}).status === 'active'; })[0]; if (!n) throw new Error('지금은 볼 수 없는 글이에요.'); return n; }
+
   function prayers() {
     var d = load(); if (d.prayers) return d.prayers;
     var last = U.ymd(new Date(U.toDate(thisSunday()).getTime() - 7 * 864e5)), t = now();
@@ -190,6 +206,7 @@ window.createDemoApi = function (DEFAULTS) {
       },
       withdraw: async function () {
         var p = me(); if (!p) return;
+        var rt = routines(), mine = function (x) { return x.user_id !== p.id; }; ['routine_checks', 'qt_notes', 'qt_amens'].forEach(function (t) { rt[t] = rt[t].filter(mine); });
         p.status = 'withdrawn'; p.name = '탈퇴한 회원'; p.phone = ''; p.birthday = null;
         persist(); localStorage.removeItem(SKEY); emit();
       },
@@ -209,6 +226,7 @@ window.createDemoApi = function (DEFAULTS) {
         d.answers = d.answers.filter(function (a) { return a.user_id !== id; });
         d.qna = d.qna.filter(function (a) { return a.user_id !== id; });
         d.prayers = prayers().filter(function (a) { return a.user_id !== id; });
+        ['routine_checks', 'qt_notes', 'qt_amens'].forEach(function (t) { routines()[t] = routines()[t].filter(function (a) { return a.user_id !== id; }); });
         d.removals = (d.removals || []).filter(function (r) { return r.user_id !== id; });
         persist();
       },
@@ -233,7 +251,8 @@ window.createDemoApi = function (DEFAULTS) {
         return d.answers.filter(by('user_id')).map(as('나눔', function (x) { return x.body; }))
           .concat(d.qna.filter(by('user_id')).map(as('질문', function (x) { return x.title + '\n' + x.body; })),
             prayers().filter(function (x) { return x.user_id === id || x.created_by === id; }).map(as('기도제목', function (x) { return x.body; })),
-            events().filter(by('created_by')).map(as('일정', function (x) { return x.title + (x.memo ? '\n' + x.memo : ''); }))).sort(byDesc('created_at'));
+            events().filter(by('created_by')).map(as('일정', function (x) { return x.title + (x.memo ? '\n' + x.memo : ''); })),
+            routines().qt_notes.filter(function (x) { return x.user_id === id && x.shared_at; }).map(as('큐티', function (x) { return x.passage + '\n' + x.body; }))).sort(byDesc('created_at'));
       }
     },
 
@@ -318,6 +337,49 @@ window.createDemoApi = function (DEFAULTS) {
         }
         w.skin = a ? id : null; persist(); return api.game.wallet();
       }
+    },
+
+    routine: {
+      home: async function (day) {
+        var p = needMember(), from = U.toDate(day), mine = {}, counts = {}, days = {}; from.setDate(from.getDate() - 6); from = U.ymd(from);
+        routines().routine_checks.forEach(function (c) {
+          if (c.day > day || (find('profiles', c.user_id) || {}).status !== 'active') return;
+          if (c.user_id === p.id) days[c.day] = 1;
+          if (c.day < from) return;
+          if (c.user_id === p.id) (mine[c.day] = mine[c.day] || []).push(c.kind);
+          if (c.day < dayAgo(7) || c.day > dayAgo(-1)) return;
+          var n = counts[c.day] = counts[c.day] || {}; n[c.kind] = (n[c.kind] || 0) + 1;
+        });
+        var t = U.toDate(day), streak = 0; if (!days[day]) t.setDate(t.getDate() - 1);
+        while (days[U.ymd(t)]) { streak++; t.setDate(t.getDate() - 1); }
+        return delay({ mine: mine, counts: counts, streak: streak, days: Object.keys(days).length });
+      },
+      check: async function (day, kind, on) {
+        var p = needMember(), d = routines(), rest = d.routine_checks.filter(function (c) { return !(c.user_id === p.id && c.day === day && c.kind === kind); }), had = rest.length < d.routine_checks.length;
+        if (day < dayAgo(7) || day > dayAgo(-1)) throw new Error('지난 7일 안의 날만 체크할 수 있어요.');
+        if (had === !!on) return delay(false);
+        d.routine_checks = on ? rest.concat({ user_id: p.id, day: day, kind: kind }) : rest; persist(); return delay(true);
+      },
+      note: async function (day) { return (await api.routine.notes()).filter(function (n) { return n.day === day; })[0] || null; },
+      notes: async function () { var p = needMember(); return delay(clone(routines().qt_notes.filter(function (n) { return n.user_id === p.id; }).sort(byDesc('day')))); },
+      save: async function (o) {
+        var p = needMember(), d = routines(), n = d.qt_notes.filter(function (x) { return x.user_id === p.id && x.day === o.day; })[0], near = o.day >= dayAgo(7) && o.day <= dayAgo(-1);
+        if (!n && !near) throw new Error('지난 7일 안의 큐티만 새로 쓸 수 있어요.');
+        if (!n) d.qt_notes.push(n = { id: d.seq.qt_notes++, user_id: p.id, day: o.day, shared_at: null, created_at: now() });
+        n.passage = o.passage; n.body = o.body; n.shared_at = o.shared ? n.shared_at || now() : null; persist();
+        if (near) await api.routine.check(o.day, 'qt', true);
+        return clone(n);
+      },
+      removeNote: async function (id) { var p = needMember(), d = routines(); d.qt_notes = d.qt_notes.filter(function (n) { return !(n.id === id && n.user_id === p.id); }); persist(); },
+      feed: async function (before) {
+        var p = needMember(), d = routines(), ok = function (id) { return (find('profiles', id) || {}).status === 'active'; };
+        return delay(d.qt_notes.filter(function (n) { return n.shared_at && ok(n.user_id) && (!before || n.shared_at < before); }).sort(byDesc('shared_at')).slice(0, 20).map(function (n) {
+          var a = d.qt_amens.filter(function (x) { return x.note_id === n.id && ok(x.user_id); });
+          return { id: n.id, name: find('profiles', n.user_id).name, mine: n.user_id === p.id, day: n.day, passage: n.passage, body: n.body, shared_at: n.shared_at, amens: a.length, amen: a.some(function (x) { return x.user_id === p.id; }) };
+        }));
+      },
+      amen: async function (id, on) { var p = needMember(), d = routines(); openNote(id); d.qt_amens = d.qt_amens.filter(function (x) { return !(x.note_id === id && x.user_id === p.id); }).concat(on ? { note_id: id, user_id: p.id } : []); persist(); },
+      unshare: async function (id) { needAdmin(); routines().qt_notes.forEach(function (n) { if (n.id === id) n.shared_at = null; }); persist(); }
     },
 
     bible: {

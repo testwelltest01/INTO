@@ -29,7 +29,7 @@
       if (pray) { p.me = on; var i = p.names.lastIndexOf(my); p.names = on ? p.names.concat(my) : p.names.filter(function (_, k) { return k !== i; }); }
       else { p.answered_at = on ? new Date().toISOString() : null; p.answered_name = on ? my : null; p.can_undo = on; }
       p.saving = true; onChange(p);
-      try { await App.api.prayers[pray ? 'pray' : 'answer'](p.id, on); if (!pray && on) U.toast('응답을 함께 기뻐해요. 나무에 열매가 맺혔어요.'); }
+      try { await App.api.prayers[pray ? 'pray' : 'answer'](p.id, on); if (pray && on) Routine.auto('pray'); if (!pray && on) U.toast('응답을 함께 기뻐해요. 나무에 열매가 맺혔어요.'); }
       catch (err) { Object.assign(p, old); onChange(p); U.toast(U.errMsg(err), 'error'); }
       p.saving = false;
     };

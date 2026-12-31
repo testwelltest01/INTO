@@ -27,6 +27,7 @@
     ctx.el.innerHTML =
       '<section class="container live-home top" data-live="top" hidden></section>' +
       '<section class="container home-hi"><p>' + esc(today) + '</p><h1>' + esc(App.profile().name || '성도') + ' 님, 반가워요</h1></section>' +
+      '<section class="container rt-home" data-routine></section>' +
       '<section class="container home-cards member">' +
         (cur ? '<a class="wq-card" href="#/q/week/' + cur.id + '">' +
             '<div class="wq-label">' + icon('book') + '이번 주 나눔 <span>· ' + esc(U.weekLabel(cur.week_of)) + '</span></div>' +
@@ -46,7 +47,7 @@
       newsHTML(d.notices) +
       waysHTML([['#/worship', '주일 예배 안내', 'calendar']], '바로가기') +
       installHTML();
-    Live.paint(); Calendar.mountHome(ctx.el, ctx.alive); bindInstall(ctx.el);
+    Live.paint(); Calendar.mountHome(ctx.el, ctx.alive); bindInstall(ctx.el); Routine.mountHome(ctx.el.querySelector('[data-routine]'), ctx.alive);
 
     // 숫자는 화면을 먼저 보여 준 뒤에 채움. 못 불러와도 위의 기본 글이 남음
     var week = U.lastSunday(), put = function (k, t) { var e = ctx.alive() && ctx.el.querySelector(k); if (e) e.textContent = t; };

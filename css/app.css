@@ -692,6 +692,50 @@ body.admin-nav-open .admin-dim { opacity: 1; pointer-events: auto; }
 .pm-pray.on .ic { opacity: 1; }
 .pm-answer.on { background: #B34E2E; border-color: #B34E2E; color: #F8F5EF; }
 span.pm-answer { cursor: default; }
+/* ---------- 매일 루틴 ---------- */
+.rt { padding: 16px; }
+.rt-home { margin-bottom: 12px; }
+.rt-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.rt-head h2 { font-size: 1.05rem; font-weight: 700; }
+.rt-head a { display: inline-flex; align-items: center; font-size: .86rem; color: var(--ink-2); text-decoration: none; margin: -8px; padding: 8px; }
+.rt-head .ic { width: 15px; height: 15px; }
+.rt-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.rt-tile { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 12px 4px 10px; border: 1px solid var(--line-2); border-radius: var(--radius); background: rgba(255, 255, 255, .5); cursor: pointer; transition: background .15s, border-color .15s; }
+.rt-tile i { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--bg-2); margin-bottom: 4px; }
+.rt-tile .ic { width: 19px; height: 19px; }
+.rt-tile b { font-size: .92rem; font-weight: 600; }
+.rt-tile small { font-size: .76rem; color: var(--ink-2); }
+.rt-tile.on { background: #4F6B45; border-color: #4F6B45; color: #F8F5EF; }
+.rt-tile.on i { background: rgba(248, 245, 239, .2); }
+.rt-tile.on small { color: #E3E6D3; }
+.rt-tile:disabled { cursor: default; opacity: .6; }
+.rt-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; margin-top: 14px; }
+.rt-day { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 0; border: 0; border-radius: 10px; background: none; }
+button.rt-day { cursor: pointer; }
+.rt-day small { font-size: .74rem; color: var(--ink-2); }
+.rt-day i { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--bg-2); font-style: normal; font-size: .78rem; font-weight: 600; }
+.rt-day .ic { width: 14px; height: 14px; }
+.rt-day.s1 i { background: #D5DBC6; }
+.rt-day.s2 i { background: #B4C09F; }
+.rt-day.s3 i { background: #4F6B45; color: #F8F5EF; }
+.rt-day.on { background: rgba(66, 59, 54, .08); }
+.rt-day.on small { color: var(--ink); font-weight: 700; }
+.rt-streak { margin: 10px 0 0; text-align: center; font-size: .88rem; color: var(--ink-2); }
+.rt-streak b { color: var(--ink); }
+.rt-again { border: 0; background: none; padding: 4px 6px; text-decoration: underline; cursor: pointer; }
+.rt-tabs { margin-bottom: 14px; }
+.rt-tabs a { text-decoration: none; }
+.rt-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 6px; margin: 10px 0 0; }
+.rt-links a, .rt-links button { display: inline-flex; align-items: center; gap: 5px; min-height: 40px; padding: 0 10px; border: 0; background: none; font-size: .88rem; color: var(--ink-2); text-decoration: none; cursor: pointer; }
+.rt-links .ic { width: 16px; height: 16px; }
+.rt-note { text-align: center; margin: 4px 8px 0; text-wrap: balance; }
+.rt-qt { margin-top: 0; }
+.rt-qt input[name=passage] { margin-bottom: 8px; }
+.rt-hint { margin: 8px 4px 0; }
+.rt-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.rt-edit .rt-qt { box-shadow: none; background: none; padding: 0; margin: 0; }
+.rt-verse { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; font-weight: 600; font-size: .92rem; }
+.rt-verse .ic { width: 16px; height: 16px; opacity: .7; }
 /* ---------- 성경책장 ---------- */
 .bar { display: block; height: 6px; border-radius: 99px; background: rgba(66, 59, 54, .12); overflow: hidden; }
 .bar i { display: block; height: 100%; border-radius: 99px; background: #4F6B45; transition: width .25s; }

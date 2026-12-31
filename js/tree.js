@@ -1,19 +1,21 @@
 /* =====================================================================
  * 함께 자라는 나무 (하단 가운데 나무 버튼)
  *  - /tree       기도나무 : 기도제목 하나가 잎 하나. 기도한 사람이 많을수록 짙어지고, 내가 기도했으면 ✓, 응답되면 열매
+ *  - /tree/routine 매일 루틴 : js/routine.js
  *  - /tree/bible 성경책장 : 66권이 책등. 읽은 만큼 물들고, 다 읽으면 금띠. 누가 얼마나 읽었는지 함께 보임
  * ===================================================================== */
 (function () {
   var esc = U.esc, icon = U.icon, text = U.text;
 
   function tabs(on) {
-    return '<div class="seg-tabs container"><a href="#/tree" class="' + (on === 'tree' ? 'on' : '') + '">기도나무</a><a href="#/tree/bible" class="' + (on === 'bible' ? 'on' : '') + '">성경책장</a></div>';
+    return '<div class="seg-tabs container"><a href="#/tree" class="' + (on === 'tree' ? 'on' : '') + '">기도나무</a><a href="#/tree/bible" class="' + (on === 'bible' ? 'on' : '') + '">성경책장</a><a href="#/tree/routine" class="' + (on === 'routine' ? 'on' : '') + '">매일 루틴</a></div>';
   }
   function head(on) { return App.pageHead('함께 자라는 나무') + tabs(on); }
   function retry(el, e, again) {
     el.innerHTML = '<div class="empty sm"><p>' + esc(U.errMsg(e)) + '</p><button type="button" class="btn btn-sm btn-ghost" data-again>다시 시도</button></div>';
     el.querySelector('[data-again]').onclick = again;
   }
+  window.TreeUI = { head: head, retry: retry }; // js/routine.js 에서 함께 씀
 
   /* =================== 기도나무 =================== */
   // 가지: 굵기, 곡선(시작·조절점 2개·끝). 잎자루는 가장 가까운 가지에서 뻗음
@@ -205,7 +207,7 @@
         if (busy) return busy.then(flush);
         var add = [], del = []; for (var c = 1; c <= b.len; c++) { if (on[c] && !saved[c]) add.push(c); if (!on[c] && saved[c]) del.push(c); }
         if (!add.length && !del.length) return Promise.resolve();
-        busy = App.api.bible.mark(b.no, add, del).then(function () { add.forEach(function (c) { saved[c] = 1; }); del.forEach(function (c) { delete saved[c]; }); touched = true; }, function (e) {
+        busy = App.api.bible.mark(b.no, add, del).then(function () { add.forEach(function (c) { saved[c] = 1; }); del.forEach(function (c) { delete saved[c]; }); touched = true; if (add.length) Routine.auto('bible'); }, function (e) {
           add.forEach(function (c) { delete on[c]; }); del.forEach(function (c) { on[c] = 1; }); hint = 0; U.toast(U.errMsg(e), 'error'); if (redraw) redraw();
         }).then(function () { busy = null; });
         return busy;
